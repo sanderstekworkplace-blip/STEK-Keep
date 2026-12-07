@@ -4,6 +4,8 @@ Keep uses Flutter and Dart for the shared Windows x64 and Android ARM64 applicat
 
 ## Prerequisites
 
+For an independent Ubuntu build, use the [Ubuntu 24.04 Wayland instructions](ubuntu-wayland.md). The PowerShell and signing steps below cover the Windows and Android release targets.
+
 - Windows with PowerShell 7, Git, CMake and Ninja.
 - Flutter stable with a Dart SDK compatible with pubspec.yaml. The current development baseline uses Flutter 3.50.1 and Dart 3.14.0.
 - Windows target: Visual Studio with Desktop development with C++, Windows SDK and MinGW-w64 x64 GCC for the libsodium native library.

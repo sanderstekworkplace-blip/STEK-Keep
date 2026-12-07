@@ -6,6 +6,8 @@
 
 ## Reporting a bug
 
+Stuck building on Ubuntu? Open a [build-help discussion](https://github.com/sanderstekworkplace-blip/STEK-Keep/discussions) with the source tag, Ubuntu and Flutter versions, the command that failed and its first error. We help with the [documented Wayland source build](docs/ubuntu-wayland.md). Distro packaging and Linux desktop support belong to whoever ships the package.
+
 Use the [bug report form](https://github.com/sanderstekworkplace-blip/STEK-Keep/issues/new?template=bug-report.yml). Include the following in your report.
 
 - Your Keep version and platform (Windows or Android).

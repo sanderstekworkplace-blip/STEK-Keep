@@ -3,15 +3,15 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 
-// migration/Build-Native.ps1 builds this pinned libsodium for the APK or the
-// Windows runner directory. Its four exported symbol names and their argument
-// widths must agree with migration/barghest.def on both ABIs.
+// The device-key library ships beside Keep.exe, in the Linux bundle's lib/
+// directory, or as an Android JNI library. All use the ABI in barghest.def.
 final _sodium = (() {
-  final lib = DynamicLibrary.open(
-    Platform.isWindows
-        ? '${File(Platform.resolvedExecutable).parent.path}/keep-sodium.dll'
-        : 'libkeep_sodium.so',
-  );
+  final bundle = File(Platform.resolvedExecutable).parent.path;
+  final lib = DynamicLibrary.open(switch (Platform.operatingSystem) {
+    'windows' => '$bundle/keep-sodium.dll',
+    'linux' => '$bundle/lib/libkeep_sodium.so',
+    _ => 'libkeep_sodium.so',
+  });
   if (lib.lookupFunction<Int32 Function(), int Function()>('sodium_init')() <
       0) {
     throw StateError('Could not initialize device-key protection.');

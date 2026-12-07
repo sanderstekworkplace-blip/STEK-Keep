@@ -5,6 +5,8 @@
 - Open the + menu in the composer and choose Create What If to start a separate room from a scene premise.
 - On upright phones, both original and cropped room portraits stay below the status bar and camera cutout.
 
+**Ubuntu source supplement.** Independent builders can use the [Ubuntu Wayland guide](docs/ubuntu-wayland.md) with the separate `v1.0.4-ubuntu` tag. The signed Windows and Android packages correspond to `v1.0.4`.
+
 ## RC 1.0.3
 
 - Unsay preserves your latest draft edits if withdrawing a message fails.

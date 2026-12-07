@@ -32,26 +32,28 @@ target_compile_definitions(sodium_objects PRIVATE CONFIGURED=1 NATIVE_LITTLE_END
 target_compile_options(sodium_objects PRIVATE -fno-strict-aliasing -fno-strict-overflow
     -fstack-protector-strong -ffunction-sections -fdata-sections -ffp-contract=off)
 
-if(ANDROID)
-    if(NOT ANDROID_ABI STREQUAL "arm64-v8a")
+if(ANDROID OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    if(ANDROID AND NOT ANDROID_ABI STREQUAL "arm64-v8a")
         message(FATAL_ERROR "The Keep Android release targets arm64-v8a.")
     endif()
     target_compile_definitions(sodium_objects PRIVATE HAVE_PTHREAD=1 HAVE_UNISTD_H=1 HAVE_SYS_MMAN_H=1
         HAVE_SYS_PARAM_H=1 HAVE_SYS_AUXV_H=1 HAVE_ALLOCA_H=1 HAVE_ALLOCA=1 HAVE_MMAP=1 HAVE_MLOCK=1
         HAVE_MADVISE=1 HAVE_MPROTECT=1 HAVE_RAISE=1 HAVE_SYSCONF=1 HAVE_GETPID=1 HAVE_GETAUXVAL=1
         HAVE_POSIX_MEMALIGN=1 HAVE_NANOSLEEP=1 HAVE_CLOCK_GETTIME=1 HAVE_INLINE_ASM=1 HAVE_WEAK_SYMBOLS=1
-        HAVE_ATOMIC_OPS=1 HAVE_C11_MEMORY_FENCES=1 HAVE_GCC_MEMORY_FENCES=1 TLS=_Thread_local _GNU_SOURCE=1
-        HAVE_ARM_NEON_H=1 HAVE_ARMCRYPTO=1)
+        HAVE_ATOMIC_OPS=1 HAVE_C11_MEMORY_FENCES=1 HAVE_GCC_MEMORY_FENCES=1 TLS=_Thread_local _GNU_SOURCE=1)
     target_compile_options(sodium_objects PRIVATE -pthread)
-    set_source_files_properties(
-        "${sodium_source}/crypto_aead/aegis128l/aegis128l_armcrypto.c"
-        "${sodium_source}/crypto_aead/aegis256/aegis256_armcrypto.c"
-        "${sodium_source}/crypto_aead/aes256gcm/armcrypto/aead_aes256gcm_armcrypto.c"
-        "${sodium_source}/crypto_ipcrypt/ipcrypt_armcrypto.c"
-        PROPERTIES COMPILE_OPTIONS -march=armv8-a+crypto)
-    set_source_files_properties("${sodium_source}/crypto_core/keccak1600/armsha3/keccak1600_armsha3.c"
-        PROPERTIES COMPILE_OPTIONS -march=armv8.2-a+sha3)
-    # Dart FFI calls the same four C exports on both platforms.
+    if(ANDROID)
+        target_compile_definitions(sodium_objects PRIVATE HAVE_ARM_NEON_H=1 HAVE_ARMCRYPTO=1)
+        set_source_files_properties(
+            "${sodium_source}/crypto_aead/aegis128l/aegis128l_armcrypto.c"
+            "${sodium_source}/crypto_aead/aegis256/aegis256_armcrypto.c"
+            "${sodium_source}/crypto_aead/aes256gcm/armcrypto/aead_aes256gcm_armcrypto.c"
+            "${sodium_source}/crypto_ipcrypt/ipcrypt_armcrypto.c"
+            PROPERTIES COMPILE_OPTIONS -march=armv8-a+crypto)
+        set_source_files_properties("${sodium_source}/crypto_core/keccak1600/armsha3/keccak1600_armsha3.c"
+            PROPERTIES COMPILE_OPTIONS -march=armv8.2-a+sha3)
+    endif()
+    # Export only the four device-key functions used by Dart FFI.
     file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/../barghest.def" exports REGEX "^(sodium_|crypto_)")
     list(JOIN exports "; " symbols)
     file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/barghest.map" CONTENT "{ global: ${symbols}; local: *; };\n")
@@ -70,5 +72,5 @@ elseif(MINGW)
     target_link_options(keep-sodium PRIVATE -static-libgcc -Wl,--gc-sections)
     set_target_properties(keep-sodium PROPERTIES PREFIX "" LINKER_LANGUAGE C)
 else()
-    message(FATAL_ERROR "Use MinGW-w64 for Windows x64 or the Android NDK for ARM64.")
+    message(FATAL_ERROR "Build for Linux, Android ARM64, or Windows x64 with MinGW-w64.")
 endif()

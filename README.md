@@ -42,6 +42,12 @@ Keep currently has no mandatory location checks, geographic access gate, or remo
 
 **RC 1.0.4 · Build 2066.** On a phone held upright, the room portrait stays below the status bar and camera cutout, including after you crop it. Each release tag identifies the source used to build its packages. [Download the signed Windows ZIP or Android APK and see installation instructions](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/tag/v1.0.4).
 
+### Desktop Linux
+
+Want Keep on Ubuntu? We'll help you build the damn thing. That's the whole Linux support plan. You own the bundle, the packaging and the updates.
+
+The RC 1.0.4 source build targets Ubuntu 24.04 x86-64 on Wayland. The guide has the exact Flutter SDK, packages, commands and a place to ask when a build breaks. [Build Keep for Ubuntu](docs/ubuntu-wayland.md).
+
 ## What you can do
 
 - Write as yourself or direct the scene. Keep supports asterisk-format roleplay and has a separate Director composer mode.
