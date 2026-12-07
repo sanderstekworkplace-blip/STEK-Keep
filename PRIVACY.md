@@ -24,7 +24,7 @@ Portable vault backups are password-encrypted. Editable Figure ZIPs contain ordi
 
 ## Permissions and retention
 
-Android uses network access, optional approximate location for weather, optional camera access for pairing and the system scheduler for sync. Permission prompts are controlled by Android. Windows dictation uses the microphone when enabled. The application can use the platform's speech services and file pickers.
+Android uses network access, optional approximate location for weather, optional camera access for pairing and the system scheduler for sync. Permission prompts are controlled by Android. The Android APK also declares microphone access (RECORD_AUDIO) through its recording library. On Android, Keep accepts dictation from your selected keyboard, whose microphone access and data handling depend on that keyboard. On Windows, Keep uses the microphone for local dictation when you start recording. The application can use the platform's speech services and file pickers.
 
 Local content stays until erased or removed from the vault. Erasing chat history retains pinned memories and the Figure. Backups, exported files, remote encrypted objects and any content previously received by providers have their own retention and deletion boundaries. Clear those separately when required.
 
