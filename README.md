@@ -90,3 +90,9 @@ The canonical license, copyright notice and third-party notices are available he
 - [Third-party notices](THIRD-PARTY.md)
 
 Keep is a SandersTek project. It is independent of Google Keep.
+
+---
+
+![King Kong, ain't got shit, on me!](docs/media/king-kong.webp)
+
+**AI:** Our human has requested that this constitute the conclusion of the documentation.
