@@ -1,6 +1,11 @@
-# Keep — RC 1.0.3
+# Keep — RC 1.0.4
 
 ## Changes
+
+- Open the + menu in the composer and choose Create What If to start a separate room from a scene premise.
+- On upright phones, both original and cropped room portraits stay below the status bar and camera cutout.
+
+## RC 1.0.3
 
 - Unsay preserves your latest draft edits if withdrawing a message fails.
 

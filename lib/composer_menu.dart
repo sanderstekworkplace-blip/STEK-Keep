@@ -52,6 +52,12 @@ class ComposerMenu extends StatelessWidget {
             attachPicture,
             id: 'keep.room.attach-image',
           ),
+        KeepMenuAction(
+          'Create What If',
+          Icons.call_split,
+          screens['what-if.create'],
+          id: 'keep.room.create-what-if',
+        ),
       ],
       [
         KeepSubmenu('Conversation', Icons.forum_outlined, [

@@ -595,15 +595,11 @@ class RoomPortrait extends StatelessWidget {
             ),
           ),
         if (phone)
-          SafeArea(
-            top: !shown,
-            bottom: false,
-            child: GestureDetector(
-              excludeFromSemantics: true,
-              onVerticalDragUpdate: shown ? (d) => drag(d.delta.dy) : null,
-              onVerticalDragEnd: shown ? (_) => saveSize() : null,
-              child: phoneBar,
-            ),
+          GestureDetector(
+            excludeFromSemantics: true,
+            onVerticalDragUpdate: shown ? (d) => drag(d.delta.dy) : null,
+            onVerticalDragEnd: shown ? (_) => saveSize() : null,
+            child: phoneBar,
           )
         else if (shown)
           MouseRegion(

@@ -430,6 +430,15 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
           'figure.$id': () => edit(f, section: id),
         'figure.actor': () => editModel(f),
         'figure.director': () => editModel(f, true),
+        'what-if.create': () async {
+          final premise = await editText(
+            'What If · scene premise',
+            '',
+            action: 'Create',
+            nonEmpty: true,
+          );
+          if (premise != null) await refresh(await v.createWhatIf(f, premise));
+        },
         'history': historical,
         'memory': () => open(MemoriesPage(v, f, session, deviceSync), 'memory'),
         'diary': () => open(DiaryPage(session, f, deviceSync), 'diary'),
@@ -893,12 +902,11 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
           screen('figure.identity', 'Figure editor', f.name),
           screen('album', 'Album', 'Portrait and artwork'),
           screen('voice', 'Voice', 'Speech and voice cloning'),
-          item('What if', () async {
-            final premise = await editText('What if · scene premise', '');
-            if (premise != null && premise.isNotEmpty) {
-              await refresh(await v.createWhatIf(f, premise));
-            }
-          }, 'Branch into a separate scenario'),
+          screen(
+            'what-if.create',
+            'Create What If',
+            'Branch into a separate scenario',
+          ),
         ]),
         ToolGroup('memory', 'Memory & diary', Icons.bookmarks_outlined, [
           screen('memory', 'Memory'),
@@ -1660,7 +1668,7 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
                   ],
                 ),
           body: SafeArea(
-            top: false,
+            top: phoneRoom,
             bottom: false,
             child: Row(
               children: [
