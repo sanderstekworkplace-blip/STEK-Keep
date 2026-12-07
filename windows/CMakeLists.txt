@@ -79,6 +79,13 @@ install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../build/migration/keep-sodium.dll"
 install(TARGETS ${BINARY_NAME} KeepLauncher RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
 
+# A clean Windows installation has no Visual C++ runtime, and Keep.exe and the
+# plugins cannot load without it. Ship Microsoft's redistributable DLLs beside the
+# executable so a release starts on a fresh PC with nothing else to install.
+set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION "${INSTALL_BUNDLE_LIB_DIR}")
+set(CMAKE_INSTALL_SYSTEM_RUNTIME_COMPONENT Runtime)
+include(InstallRequiredSystemLibraries)
+
 install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   COMPONENT Runtime)
 
