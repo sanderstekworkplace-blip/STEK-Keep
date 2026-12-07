@@ -64,6 +64,14 @@ Independent builders can use flutter build windows --release and build the Andro
 
 The official version and build counter are declared in [PRODUCT-VERSION.md](../PRODUCT-VERSION.md) and [pubspec.yaml](../pubspec.yaml). SDKs and dependencies may evolve; qualify changes with actual target builds.
 
+GitHub is Keep’s only official channel. The README says [why Keep is in no app store](../README.md#why-keep-isnt-in-an-app-store). Each installer names this repository in one line, `$releases` in Install-Windows.ps1 and `releases` in Install-Ubuntu.sh, and fetches from `<releases>/latest/download/<file>` and `<releases>/download/v<version>/<file>`. To publish from another host, serve the release files at those two paths, change that line, and update the pasted commands in the README, the [Ubuntu guide](ubuntu-wayland.md) and the release notes. How far trust travels with the files differs by platform.
+
+| Platform | What the install trusts | Depends on the host |
+| --- | --- | --- |
+| Windows | The ZIP’s detached signature, checked against the publisher certificate pinned in the installer | Only for the installer script, which the pasted line fetches from the host |
+| Android | The APK’s own signature | No |
+| Ubuntu | A checksum fetched from the same place as the unsigned package | Yes |
+
 RC is the released stage. Each RC goes on GitHub as a full release, and the newest is marked Latest. That puts it in the repository sidebar and keeps the README’s **Download** link, which points to `/releases/latest`, on the current build. A release flagged Pre-release gets neither.
 
 ## Agent navigation
