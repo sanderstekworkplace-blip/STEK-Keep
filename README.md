@@ -30,7 +30,7 @@ Parents and guardians are responsible for supervising their children's access to
 
 ## Current version
 
-**RC 1.0.1.** The Windows and Android applications share a Flutter codebase. This repository contains the current source, including the shared menu component introduced after the signed RC 1.0.1 artifacts were built.
+**RC 1.0.2.** The Windows and Android applications share a Flutter codebase. Download the signed Windows ZIP and Android APK from the [releases page](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases). The source at each release tag corresponds to that release's binaries.
 
 ## What you can do
 

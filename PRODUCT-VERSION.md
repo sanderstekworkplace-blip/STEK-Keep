@@ -1,6 +1,11 @@
-# Keep — RC 1.0.1
+# Keep — RC 1.0.2
 
 ## Changes
+
+- Composer and provider actions now share the same anchored menu component.
+- Distribution includes the canonical AGPL license, first-party copyright and permissions, and third-party notices.
+
+## RC 1.0.1
 
 - The + at the start of the draft opens Director mode, attachments and conversation tools. Submenus open beside the menu on wide screens and use the same panel on phones. Shift+Tab still switches modes in the draft.
 

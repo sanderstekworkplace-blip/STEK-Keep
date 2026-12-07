@@ -1,6 +1,6 @@
 # Dependency ownership and lifecycle
 
-Current source baseline: RC 1.0.1. The [package manifest](../pubspec.yaml), [lockfile](../pubspec.lock), [native build](../migration/Build-Native.ps1) and target build declarations are authoritative for exact dependency inputs; this document explains why they exist and what a replacement must preserve.
+Current source baseline: RC 1.0.2. The [package manifest](../pubspec.yaml), [lockfile](../pubspec.lock), [native build](../migration/Build-Native.ps1) and target build declarations are authoritative for exact dependency inputs; this document explains why they exist and what a replacement must preserve.
 
 The current lock contains 20 direct runtime dependencies including Flutter, 5 direct development dependencies and 114 hosted resolver entries (including transitive and development packages). The current direct versions below were checked against the lockfile. Release uses the locked graph. The lockfile is the exact resolved dependency inventory.
 
