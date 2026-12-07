@@ -1,0 +1,47 @@
+Keep provider research template, version 1
+
+Fill this out for the provider named by the user. Keep is a local Windows and Android conversation app. It sends authored character instructions, history and the current turn directly to an endpoint the owner selects. Your deliverable is one downloadable UTF-8 JSON file named <id>.keep-provider.json. If attachments are unavailable, return one complete JSON code block. The example below is valid. Replace its values with researched ones. The owner will import the file and enter any credential and plan in Keep. Never ask for keys, account identifiers or conversation content. Do not sign up, make paid requests or embed secrets.
+
+Research current official API docs, pricing and public catalogs. Cite the actual pages in sources and give the UTC research date. Verify endpoint paths, parameter names and response shapes. Distinguish documented, plan-dependent, unsupported and unknown behavior. Record material uncertainties in notes. Omit unknown or unsupported optional controls. Only Chat Completions may have an empty parameters list. Native protocols require their documented output budget field. Use plans for documented account tiers. Do not guess model names or limits. If the actual inference protocol cannot be represented, explain the gap and return no executable configuration.
+
+Version 1 accepts exactly the following fields. No scripts, headers, arbitrary request bodies, static model lists or expressions. URLs and JSON field names are case sensitive. Labels and notes are plain text.
+
+Required top-level fields
+version    integer 1.
+id         stable lowercase identifier of 1–48 letters, digits or hyphens, beginning with a letter. Keep matches updates and model selections by this ID.
+name       human-readable service name.
+researched UTC calendar date YYYY-MM-DD.
+sources    array of 1–12 HTTPS documentation URLs, no credentials or fragments; no query except an optional lang locale.
+endpoint   full inference URL including API base and path. Gemini Content uses the model collection URL ending in /models. Remote services require HTTPS. Explicit local endpoints may use HTTP with localhost or a private IP literal.
+protocol   "chat-completions", "responses", "anthropic-messages" or "gemini-content". Match the host’s wire contract. Responses requests set store=false. Gemini uses generateContent or streamGenerateContent with alt=sse.
+auth       "bearer" or "none" for Chat Completions and Responses. "api-key" or "none" for Anthropic and Gemini. Anthropic uses x-api-key and Gemini uses x-goog-api-key. Keys require HTTPS or same-device loopback and stay on the configured origin.
+parameters array of supported wire fields. Chat Completions accepts temperature and at most one of max_tokens and max_completion_tokens. Anthropic requires max_tokens. Responses requires max_output_tokens. Gemini requires maxOutputTokens. Each supports temperature when documented.
+stream     "sse" or "none". Chat Completions also accepts "sse-usage" when stream_options.include_usage is documented.
+
+Optional top-level fields
+discovery  a catalog object (below). Omit if unavailable. The owner can enter a manual model ID without a catalog; the endpoint and routing policy must still support it.
+status     a second, public catalog using the same mapping. Requires discovery. Use for live availability or group-averaged telemetry, joined to discovery by exact model ID. Never use for private quotas. Omit if not applicable.
+reasoning  object with field "reasoning_effort" or "reasoning.effort" for Chat Completions, or "reasoning.effort" for Responses. Omit for Anthropic and Gemini. The values member is an array of distinct documented wire values from "none","minimal","low","medium","high","xhigh","max". Omit if controls are unknown. Provider default omits the field.
+plans      array of up to 20 objects with required name and optional positive integer context (combined tokens), parallel (per-account simultaneous requests), and optional priority string. Owner chooses the tier or supplies manual limits.
+billing    "subscription", "metered" or "unknown". Keep reports actual wire usage; it does not estimate a metered cost from a monthly fee.
+cache      "ephemeral" for explicit direct Anthropic Messages breakpoints, otherwise "automatic", "unsupported" or "unknown". Use automatic only for documented upstream prompt caching. Keep preserves the stable prefix and displays provider-reported usage. No warming requests.
+routerHosts optional OpenRouter object mapping exact model IDs to arrays of reviewed standard-tier serving tags. Overrides may narrow the built-in offers. A new serving host needs a reviewed update to Keep’s offer data. Keep requests zero retention, denies data collection, disables fallback and binds the session locally. NanoGPT permits z-ai/glm-5.3 through deepinfra only.
+notes      short plain text covering documented restrictions or unknowns that matter to the owner.
+
+Catalog object
+path is a required origin-relative URL path beginning with a single slash. No queries, other hosts or redirects. auth is required, "none" for public data or the same authentication type as inference for a same-origin authenticated discovery endpoint. status always uses "none". rows is an optional top-level JSON field name containing the list; omit if the root is a list. id is required and names the model's ID property. Optional context, vision, thinking, available, group, category, hourlyTokens, firstTokenMs and totalMs name single properties on each row. Context is a positive integer or decimal string. Capability and availability fields are booleans. Map category to a model's human-readable use category. Map hourlyTokens to a per-model object of UTC YYYY-MM-DDTHH hour keys and token counts. Where published, include both mappings so Keep can show a popular 48-hour shortlist and searchable use categories. Timings are provider-published milliseconds. Omit mappings the provider does not supply. A field name is one literal identifier, not a path or expression. A default or router alias is never selected automatically.
+
+Small valid example for a manually started local server
+{
+  "version": 1,
+  "id": "local-demo",
+  "name": "Local chat server",
+  "researched": "2026-12-03",
+  "sources": ["https://example.org/docs/chat"],
+  "endpoint": "http://127.0.0.1:8080/v1/chat/completions",
+  "protocol": "chat-completions",
+  "auth": "none",
+  "parameters": ["max_tokens", "temperature"],
+  "stream": "sse",
+  "discovery": {"path": "/v1/models", "auth": "none", "rows": "data", "id": "id"}
+}

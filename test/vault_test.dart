@@ -1,0 +1,914 @@
+import 'dart:io';
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:keep/vault.dart';
+import 'package:keep/backup.dart';
+import 'package:keep/request_stats.dart';
+import 'package:keep/conversation.dart' show Inference;
+import 'package:sqlite3/sqlite3.dart' as sqlite;
+import 'package:keep/figure_file.dart';
+import 'package:archive/archive.dart';
+import 'package:keep/cloned_voice.dart';
+
+// A filesystem can fail after writing the first blocks. Drive that point
+// deterministically while using real files for the destination and its sibling.
+class _InterruptedExport extends Fake implements File {
+  @override
+  Future<File> copy(String path) async {
+    await File(path).writeAsString('partial');
+    throw const FileSystemException('Interrupted copy');
+  }
+}
+
+class _TempPaths extends PathProviderPlatform with MockPlatformInterfaceMixin {
+  final String root;
+  _TempPaths(this.root);
+  @override
+  Future<String?> getApplicationSupportPath() async => '$root/support';
+  @override
+  Future<String?> getTemporaryPath() async => '$root/temp';
+}
+
+class _MemoryStore extends FlutterSecureStoragePlatform
+    with MockPlatformInterfaceMixin {
+  final values = <String, String>{};
+  bool rejectSelection = false;
+  @override
+  Future<void> write({
+    required String key,
+    required String value,
+    required Map<String, String> options,
+  }) async {
+    if (rejectSelection && key == Vault.activeProfileKey) {
+      throw StateError('Credential store unavailable');
+    }
+    values[key] = value;
+  }
+
+  @override
+  Future<String?> read({
+    required String key,
+    required Map<String, String> options,
+  }) async => values[key];
+  @override
+  Future<void> delete({
+    required String key,
+    required Map<String, String> options,
+  }) async => values.remove(key);
+  @override
+  Future<Map<String, String>> readAll({
+    required Map<String, String> options,
+  }) async => Map.of(values);
+  @override
+  Future<void> deleteAll({required Map<String, String> options}) async =>
+      values.clear();
+  @override
+  Future<bool> containsKey({
+    required String key,
+    required Map<String, String> options,
+  }) async => values.containsKey(key);
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory root;
+  setUp(() async {
+    root = await Directory.systemTemp.createTemp('keep-test-');
+    await Directory('${root.path}/support').create(recursive: true);
+    await Directory('${root.path}/temp').create(recursive: true);
+    PathProviderPlatform.instance = _TempPaths(root.path);
+    FlutterSecureStoragePlatform.instance = _MemoryStore();
+  });
+  tearDown(() async {
+    await root.delete(recursive: true);
+  });
+
+  Future<Vault> studio() async {
+    final vault = await Vault.open();
+    addTearDown(vault.close);
+    return vault;
+  }
+
+  Future<String> insertFigure(Vault vault, String id, String name) async {
+    await vault.db.writeTransaction(
+      (tx) => Figure(id: id, name: name, soul: 'You are $name.').insert(tx),
+    );
+    return id;
+  }
+
+  test(
+    'failed profile activation keeps the old room usable and permits retry',
+    () async {
+      final current = await studio();
+      await current.activate();
+      const profile = 'restore-123456789abc';
+      final next = await Vault.open(profile: profile);
+      await next.markRestored();
+      final store = FlutterSecureStoragePlatform.instance as _MemoryStore;
+      store.rejectSelection = true;
+      await expectLater(next.activate(), throwsStateError);
+      expect(store.values[Vault.activeProfileKey], current.profile);
+      await insertFigure(current, 'still-open', 'Nell');
+      store.rejectSelection = false;
+      final retry = await Vault.open(profile: profile, savedRestore: true);
+      addTearDown(retry.close);
+      await retry.activate();
+      expect(store.values[Vault.activeProfileKey], profile);
+    },
+  );
+
+  test('Save As preserves a previous backup across a partial copy', () async {
+    final chosen = File('${root.path}/Keep.keepvault');
+    await chosen.writeAsString('previous complete backup');
+    await expectLater(
+      publishWindowsExport(_InterruptedExport(), chosen),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(await chosen.readAsString(), 'previous complete backup');
+    final staged = await File(
+      '${root.path}/verified',
+    ).writeAsString('replacement');
+    await publishWindowsExport(staged, chosen);
+    expect(await chosen.readAsString(), 'replacement');
+    expect(await staged.readAsString(), 'replacement');
+    expect(
+      await root.list().where((e) => e.path.contains('.keep-')).isEmpty,
+      isTrue,
+    );
+  });
+
+  test(
+    'invalid ancestry returns an error and restore rolls back the snapshot',
+    () async {
+      final vault = await studio();
+      await insertFigure(vault, 'room', 'Nell');
+      final first = await vault.append('room', null, null, 'user', 'First');
+      final next = await vault.append(
+        'room',
+        first,
+        first,
+        'assistant',
+        'Second',
+      );
+      await vault.db.execute('UPDATE messages SET parent=? WHERE id=?', [
+        next,
+        first,
+      ]);
+      await expectLater(vault.history('room', next), throwsFormatException);
+      // A perfectly readable active branch can hide damage elsewhere in the
+      // same archive. The restore check must cover both components.
+      final healthy = await vault.append(
+        'room',
+        null,
+        next,
+        'user',
+        'New branch',
+      );
+      expect((await vault.history('room', healthy)).single.body, 'New branch');
+      const pass = 'Night air across the yard';
+      final source = File('${root.path}/bad.keepvault');
+      await exportVault(vault, source, pass, pass);
+      final target = await Vault.open(profile: 'restore-123456789abc');
+      addTearDown(target.close);
+      await expectLater(
+        importVault(target, source, pass),
+        throwsFormatException,
+      );
+      expect(await target.figures(), isEmpty);
+      expect(await source.exists(), isTrue);
+    },
+  );
+
+  test('restore rejects missing and binary record identities', () async {
+    final source = await studio();
+    await insertFigure(source, 'room', 'Nell');
+    const pass = 'Light through the willow tree';
+    final file = File('${root.path}/identity.keepvault');
+    await exportVault(source, file, pass, pass);
+    final target = await Vault.open(profile: 'restore-123456789abc');
+    addTearDown(target.close);
+    for (final invalid in [
+      null,
+      Uint8List.fromList([42]),
+    ]) {
+      final archive = sqlite.sqlite3.open(file.path);
+      try {
+        archive.execute("PRAGMA key='$pass'");
+        archive.execute('UPDATE figures SET id=?', [invalid]);
+      } finally {
+        archive.close();
+      }
+      await expectLater(importVault(target, file, pass), throwsFormatException);
+      expect(await target.figures(), isEmpty);
+    }
+  });
+
+  test('history keeps parent order across a long imported branch', () async {
+    final vault = await studio();
+    await insertFigure(vault, 'room', 'Nell');
+    // Archive row order and message timestamps need not reflect ancestry.
+    await vault.db.execute('''
+      WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<4000)
+      INSERT INTO messages(id,figure,parent,role,body,created)
+      SELECT cast(i AS TEXT),'room',nullif(i-1,0),'user',printf('%0512d',i),4001-i FROM n ORDER BY i DESC
+    ''');
+    final samples = <int>[];
+    for (var i = 0; i < 6; i++) {
+      final timer = Stopwatch()..start();
+      final branch = await vault.history('room', '4000');
+      samples.add(timer.elapsedMicroseconds);
+      expect(branch.map((m) => m.id), [for (var i = 1; i <= 4000; i++) '$i']);
+    }
+    // ignore: avoid_print
+    print('4000-message history (microseconds, first pass cold): $samples');
+  });
+
+  test('oversized album is rejected with the source entry name', () async {
+    final vault = await studio();
+    await insertFigure(vault, 'room', 'Nell');
+    await vault.db.execute(
+      "INSERT INTO assets VALUES('photo','room','photo','large.png',zeroblob(?))",
+      [figureEntryLimit + 1],
+    );
+    final figure = await vault.figure('room');
+    final samples = <int>[];
+    for (var i = 0; i < 5; i++) {
+      final timer = Stopwatch()..start();
+      await expectLater(
+        encodeFigure(vault, figure),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'entry',
+            contains('large.png'),
+          ),
+        ),
+      );
+      samples.add(timer.elapsedMicroseconds);
+    }
+    // ignore: avoid_print
+    print(
+      'oversized album rejection (microseconds, first pass cold): $samples',
+    );
+  });
+
+  test('the last allowed ZIP entry survives an editable round trip', () async {
+    final vault = await studio();
+    await insertFigure(vault, 'room', 'Nell');
+    final figure = await vault.figure('room');
+    await vault.db.execute('''
+      WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<4095)
+      INSERT INTO assets SELECT cast(i AS TEXT),'room','Figure source','note '||i,X'61' FROM n
+    ''');
+    final zip = File('${root.path}/full.zip');
+    await zip.writeAsBytes(await encodeFigure(vault, figure));
+    final restored = await EditableFigure.read(zip.path);
+    expect(restored.assets, hasLength(4095));
+    expect(restored.assets.last.name, 'note 4095');
+    await vault.db.execute(
+      "INSERT INTO assets VALUES('extra','room','Figure source','extra',X'61')",
+    );
+    await expectLater(encodeFigure(vault, figure), throwsStateError);
+  });
+
+  test(
+    'provider throughput counts all elapsed seconds, including a long stall',
+    () async {
+      final db = (await studio()).db;
+      Future<Map<String, dynamic>> snapshot(String provider) async =>
+          Map.of(await db.get(requestStatsQuery, [provider]));
+      expect((await snapshot('a'))['lifetimeRate'], isNull);
+      for (var i = 0; i < 29; i++) {
+        await saveRequestStats(db, 'a', 'Completed', 10, 1000000, false, {});
+      }
+      await saveRequestStats(db, 'a', 'Completed', 10, 31000000, true, {});
+      await saveRequestStats(db, 'a', 'Failed', null, 1000000, false, {});
+      final full = await snapshot('a');
+      expect(full['blockRate'], 300);
+      expect(full['elapsed'], 60000000);
+      expect(full['blockEstimates'], 1);
+      final rates = jsonDecode(full['rates']) as List;
+      expect(rates, hasLength(30));
+      expect(rates.first, 600);
+      expect(rates.last, closeTo(600 / 31, .0001));
+      await saveRequestStats(db, 'a', 'Completed', 60, 1000000, false, {
+        'n': 31,
+      });
+      await saveRequestStats(db, 'b', 'Completed', 800, 60000000, false, {});
+      await saveRequestStats(db, 'b', 'Cancelled', null, 1000000, false, {
+        'n': 2,
+      });
+      final next = await snapshot('a'), other = await snapshot('b');
+      expect(next['blockRate'], 3600);
+      expect(next['lifetimeRate'], closeTo(360 * 60 / 61, .0001));
+      expect(next['blockEstimates'], 0);
+      expect(next['failed'], 1);
+      expect(other['lifetimeRate'], 800);
+      expect(other['cancelled'], 1);
+      expect(jsonDecode(next['detail']), {'n': 31});
+      expect(jsonDecode(other['detail']), {'n': 2});
+      expect(
+        (await db.getAll(requestStatsProviders)).map((r) => r['provider']),
+        ['a', 'b'],
+      );
+    },
+  );
+
+  test(
+    'rate-only history resets once without changing the Figure or chat',
+    () async {
+      final vault = await studio();
+      await insertFigure(vault, 'f1', 'Nell');
+      final head = await vault.append(
+        'f1',
+        null,
+        null,
+        'assistant',
+        'Still here.',
+      );
+      final db = vault.db;
+      for (final withProvider in [false, true]) {
+        await db.execute('DROP TABLE request_stats');
+        await db.execute(
+          'CREATE TABLE request_stats(id INTEGER PRIMARY KEY,rate REAL${withProvider ? ',provider TEXT' : ''})',
+        );
+        await db.execute('INSERT INTO request_stats(rate) VALUES(833.4)');
+        await openRequestStats(db);
+        expect(await db.getAll(requestStatsProviders), isEmpty);
+      }
+      await saveRequestStats(db, 'a', 'Completed', 6, 3000000, false, {});
+      await openRequestStats(db);
+      expect((await db.get(requestStatsQuery, ['a']))['lifetimeRate'], 120);
+      expect((await vault.figure('f1')).head, head);
+      expect((await vault.history('f1', head)).single.body, 'Still here.');
+    },
+  );
+
+  test(
+    'throughput excludes hidden output and labels ambiguous counts',
+    () async {
+      final vault = await studio();
+      final record =
+          Inference(
+              'Conversation',
+              'f',
+              'a',
+              'https://example.invalid',
+              '',
+              [],
+              null,
+            )
+            ..turnUs = 60000000
+            ..beforeWatchMs = 0;
+      record.usage = {
+        'completion_tokens': 900,
+        'completion_tokens_details': {'reasoning_tokens': 840},
+      };
+      record.completeContent('The ferry is here.', 1000);
+      await record.recordStats(vault, 'Completed');
+      expect((await vault.db.get(requestStatsQuery, ['a']))['blockRate'], 60);
+      record.completeContent('<think>hidden</think>The ferry is here.', 1000);
+      await record.recordStats(vault, 'Completed');
+      record.usage = {'output_tokens': 900};
+      record.completeContent('The ferry is here.', 1000);
+      await record.recordStats(vault, 'Completed');
+      final stats = await vault.db.get(requestStatsQuery, ['a']);
+      expect(jsonDecode(stats['rates']), [60, 6, 6]);
+      expect(stats['blockEstimates'], 2);
+    },
+  );
+
+  test('schema 20 keeps seen thought slots and saved interpretations', () async {
+    final previous = await Vault.open();
+    await insertFigure(previous, 'f1', 'Nell');
+    final head = await previous.append('f1', null, null, 'assistant', 'Hello.');
+    await previous.db.execute(
+      "INSERT INTO memories(id,figure,kind,body,pinned,sources) VALUES('saved','f1','Figure interpretation','Remembered.',1,?)",
+      [
+        jsonEncode([head]),
+      ],
+    );
+    await previous.db.execute('ALTER TABLE wandering DROP COLUMN body');
+    await previous.db.execute('ALTER TABLE messages DROP COLUMN directed');
+    await previous.db.execute('DROP TABLE room_state');
+    await previous.db.execute('INSERT INTO wandering VALUES(?,?,?)', [
+      'f1',
+      head,
+      3,
+    ]);
+    await previous.db.execute(
+      "INSERT INTO preferences VALUES('room.option.wandering','on')",
+    );
+    await previous.db.execute('PRAGMA user_version=20');
+    await previous.close();
+    final upgraded = await studio();
+    expect(await upgraded.db.get('SELECT head,slot,body FROM wandering'), {
+      'head': head,
+      'slot': 3,
+      'body': null,
+    });
+    expect((await upgraded.memories('f1')).single.body, 'Remembered.');
+    expect((await upgraded.history('f1', head)).single.directed, isFalse);
+    expect(
+      await upgraded.db.getOptional(
+        "SELECT 1 FROM preferences WHERE key='room.option.prepareWandering'",
+      ),
+      isNull,
+    );
+  });
+
+  test(
+    'latest conversation supplies the first room until this device visits a chat',
+    () async {
+      final vault = await studio();
+      await insertFigure(vault, 'ada', 'Ada');
+      await insertFigure(vault, 'nell', 'Nell');
+      expect(await vault.lastRoom(vault.db), isNull);
+      await vault.append('nell', null, null, 'user', 'The lighthouse is lit.');
+      expect(await vault.lastRoom(vault.db), 'nell');
+      await vault.rememberRoom('ada');
+      expect(await vault.lastRoom(vault.db), 'ada');
+      await vault.rememberRoom('removed-room');
+      expect(await vault.lastRoom(vault.db), 'ada');
+    },
+  );
+
+  group('What If detachment', () {
+    test(
+      'last room and directing mode survive reopening and selection changes',
+      () async {
+        final v = await Vault.open();
+        await insertFigure(v, 'first', 'Ada');
+        final parent = await v.figure('first');
+        final child = await v.createWhatIf(parent, 'Nell is alone.');
+        await v.toggleDirecting(parent.id);
+        expect((await v.figure(parent.id)).directing, isTrue);
+        await v.toggleDirecting(parent.id);
+        await v.rememberRoom(child);
+        await v.toggleDirecting(child);
+        await v.rememberRoom(parent.id);
+        await v.rememberRoom(child);
+        await v.close();
+        final reopened = await studio();
+        expect(await reopened.lastRoom(reopened.db), child);
+        expect((await reopened.figure(child)).directing, isTrue);
+        expect((await reopened.figure(parent.id)).directing, isFalse);
+        await reopened.rememberRoom(parent.id);
+        await reopened.toggleDirecting(parent.id);
+        expect((await reopened.figure(parent.id)).directing, isTrue);
+        await reopened.toggleDirecting(parent.id);
+        expect((await reopened.figure(parent.id)).directing, isFalse);
+        expect((await reopened.figure(child)).directing, isTrue);
+        await reopened.db.execute('DELETE FROM figures WHERE id=?', [child]);
+        expect(await reopened.lastRoom(reopened.db), parent.id);
+      },
+    );
+    test('a bare parent row delete detaches the child room', () async {
+      final vault = await studio();
+      await insertFigure(vault, 'parent', 'Iris');
+      final parent = await vault.figure('parent');
+      final childId = await vault.createWhatIf(parent, 'The pane never broke.');
+      // The sync boundary deletes the row without the UI's child sweep.
+      await vault.db.execute('DELETE FROM figures WHERE id=?', ['parent']);
+      final child = await vault.db.getOptional(
+        'SELECT id,parentFigure,scenarioTitle FROM figures WHERE id=?',
+        [childId],
+      );
+      expect(child, isNotNull, reason: 'the What If room must survive');
+      expect(child!['parentFigure'], isNull);
+      expect(child['scenarioTitle'], 'What if · Iris');
+      expect(await vault.db.getAll('PRAGMA foreign_key_check'), isEmpty);
+      expect(
+        (await vault.db.get('PRAGMA user_version')).values.first,
+        vaultVersion,
+      );
+    });
+    test('child content survives the parent deletion', () async {
+      final vault = await studio();
+      await insertFigure(vault, 'parent', 'Iris');
+      final parent = await vault.figure('parent');
+      final childId = await vault.createWhatIf(parent, 'A different evening.');
+      final head = await vault.append(childId, null, null, 'user', 'Hello?');
+      await vault.db.execute('DELETE FROM figures WHERE id=?', ['parent']);
+      final message = await vault.db.getOptional(
+        'SELECT body FROM messages WHERE id=?',
+        [head],
+      );
+      expect(message?['body'], 'Hello?');
+    });
+  });
+
+  group('stale editor ownership', () {
+    test('a second editor keeps a newer unrelated field', () async {
+      final vault = await studio();
+      await insertFigure(vault, 'f1', 'Iris');
+      final opened = (await vault.figure('f1')).fields;
+      // Another surface updates scene after this editor opened.
+      await vault.db.execute(
+        "UPDATE figures SET scene='A newer scene.' WHERE id='f1'",
+      );
+      // The stale editor saves its own style edit with the opening snapshot.
+      await vault.saveFigure(
+        'f1',
+        {
+          for (final e in opened.entries) e.key: e.value.toString(),
+          'style': 'Dry humor.',
+        },
+        expected: opened['soul'] as String?,
+        opened: {for (final e in opened.entries) e.key: e.value.toString()},
+      );
+      final row = await vault.db.get(
+        "SELECT scene,style FROM figures WHERE id='f1'",
+      );
+      expect(row['scene'], 'A newer scene.');
+      expect(row['style'], 'Dry humor.');
+    });
+    test('a changed soul still blocks the save', () async {
+      final vault = await studio();
+      await insertFigure(vault, 'f1', 'Iris');
+      final opened = (await vault.figure('f1')).fields;
+      await vault.db.execute(
+        "UPDATE figures SET soul='Changed identity.' WHERE id='f1'",
+      );
+      final fields = {
+        for (final e in opened.entries) e.key: e.value.toString(),
+      };
+      // A stale editor that rewrites the identity is blocked.
+      expect(
+        () => vault.saveFigure(
+          'f1',
+          {...fields, 'soul': 'My edit.'},
+          expected: opened['soul'] as String?,
+          opened: fields,
+        ),
+        throwsStateError,
+      );
+      // One that leaves the identity alone saves and keeps the newer text.
+      await vault.saveFigure(
+        'f1',
+        {...fields, 'style': 'Dry humor.'},
+        expected: opened['soul'] as String?,
+        opened: fields,
+      );
+      final row = await vault.db.get('SELECT soul,style FROM figures');
+      expect(row['soul'], 'Changed identity.');
+      expect(row['style'], 'Dry humor.');
+    });
+  });
+
+  group('backup round trips', () {
+    test('new export enforces the password standard at the boundary', () async {
+      final vault = await studio();
+      await insertFigure(vault, 'f1', 'Iris');
+      final file = File('${root.path}/temp/weak.keepvault');
+      expect(
+        () => exportVault(vault, file, 'password', 'password'),
+        throwsFormatException,
+      );
+      expect(await file.exists(), isFalse);
+    });
+    test(
+      'editable cards and encrypted backups agree on portable providers',
+      () async {
+        final source = await studio();
+        const portable = ModelSettings(
+          endpoint: 'provider:reviewed-3',
+          model: 'Public model',
+        );
+        final restored = await Vault.open(profile: 'restore-123456789abc');
+        addTearDown(restored.close);
+        for (final entry in [
+          ('local', 'https://example.invalid/private'),
+          ('prefix', 'provider:reviewed/secret'),
+          ('case', 'PROVIDER:reviewed-3'),
+          ('empty', ''),
+        ]) {
+          final (id, endpoint) = entry;
+          await insertFigure(source, id, 'Archive $id');
+          final custom = ModelSettings(
+            endpoint: endpoint,
+            pin: 'device-only',
+            model: 'Private model',
+          );
+          await source.saveModel(id, custom);
+          await source.saveModel(id, portable);
+          await source.saveModel(id, custom);
+          await source.saveModel(id, portable, director: true);
+          // The real writer produces the bytes the Figure importer will review.
+          final cardFile = File('${root.path}/$id.zip');
+          await cardFile.writeAsBytes(
+            await encodeFigure(source, await source.figure(id)),
+          );
+          final card = await EditableFigure.read(cardFile.path);
+          expect(card.models['director']?.endpoint, portable.endpoint);
+          expect(card.models.containsKey('route'), isFalse);
+          final selection = card.assets.singleWhere(
+            (a) => a.name == 'Imported model selection',
+          );
+          final model = jsonDecode(utf8.decode(selection.bytes));
+          expect(
+            [model['model'], model['endpoint'], model['pin']],
+            ['Private model', '', ''],
+          );
+          // Leave one dormant local setting alongside the portable one.
+          await source.saveModel(id, portable);
+          await source.saveModel(id, custom, director: true);
+        }
+        final file = File('${root.path}/routes.keepvault');
+        const pass = 'silver clocks at noon';
+        await exportVault(source, file, pass, pass);
+        final archive = sqlite.sqlite3.open(
+          file.path,
+          mode: sqlite.OpenMode.readOnly,
+        );
+        try {
+          archive.execute("PRAGMA key='$pass'");
+          final exported = archive.select(
+            'SELECT model,endpoint,pin FROM directors',
+          );
+          expect(exported, hasLength(4));
+          expect(exported, everyElement(privateModel));
+          final cached = archive.select(
+            "SELECT value FROM preferences WHERE key LIKE 'model.%'",
+          );
+          expect(cached, hasLength(4));
+          expect(
+            cached.every(
+              (r) => jsonDecode(r['value'])['endpoint'] == portable.endpoint,
+            ),
+            isTrue,
+          );
+        } finally {
+          archive.close();
+        }
+        await importVault(restored, file, pass);
+        for (final row in await restored.db.getAll(
+          'SELECT model,endpoint,pin FROM directors',
+        )) {
+          expect(row, privateModel);
+        }
+        final actors = await restored.db.getAll('SELECT endpoint FROM routes');
+        expect(actors.map((r) => r['endpoint']), hasLength(4));
+        expect(actors.every((r) => r['endpoint'] == portable.endpoint), isTrue);
+        final cached = await restored.db.getAll(
+          "SELECT key,value FROM preferences WHERE key LIKE 'model.%'",
+        );
+        expect(cached, hasLength(4));
+        expect(
+          cached.every(
+            (r) => jsonDecode(r['value'])['endpoint'] == portable.endpoint,
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    test('editable export writes a YAML card and named album files', () async {
+      final source = await studio();
+      await insertFigure(source, 'f1', 'Iris');
+      final columns = Figure(id: '', name: '', soul: '').fields.keys.where(
+        (k) => !const {'id', 'name', 'sex', 'replyRules'}.contains(k),
+      );
+      for (final c in columns) {
+        await source.db.execute('UPDATE figures SET $c=? WHERE id=?', [
+          '$c first.\n\n  $c "second".\n',
+          'f1',
+        ]);
+      }
+      await source.db.execute(
+        'UPDATE figures SET replyRules=?, sex=? WHERE id=?',
+        ['Breasts\ntits\njugs', 'female', 'f1'],
+      );
+      final png = Uint8List.fromList([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+      await source.db.execute(
+        "INSERT INTO assets VALUES('p1','f1','photo','stek-imagine-1.png',?)",
+        [png],
+      );
+      await source.db.execute(
+        "INSERT INTO assets VALUES('s1','f1','Figure source','notes',?)",
+        [utf8.encode('A note.')],
+      );
+      await source.db.execute("UPDATE figures SET portrait='p1' WHERE id='f1'");
+      final zip = File('${root.path}/iris.zip');
+      await zip.writeAsBytes(
+        await encodeFigure(source, await source.figure('f1')),
+      );
+      final names = ZipDecoder()
+          .decodeBytes(await zip.readAsBytes())
+          .files
+          .map((f) => f.name)
+          .toSet();
+      expect(names, {'Keep Figure.yaml', 'photos/0.png', 'photos/1.txt'});
+
+      final card = await EditableFigure.read(zip.path);
+      final restored = await Vault.open(profile: 'restore-123456789abc');
+      addTearDown(restored.close);
+      final id = await restored.db.writeTransaction(
+        (tx) => card.insert(tx, 'Iris'),
+      );
+      final before = (await source.figure('f1')).fields..remove('id');
+      final after = (await restored.figure(id)).fields..remove('id');
+      expect(after, before);
+      final assets = await restored.db.getAll(
+        'SELECT kind,name,body FROM assets WHERE figure=? ORDER BY name',
+        [id],
+      );
+      expect(assets.map((a) => [a['kind'], a['name'], a['body']]), [
+        ['Figure source', 'notes', utf8.encode('A note.')],
+        ['photo', 'stek-imagine-1.png', png],
+      ]);
+      final portrait = await restored.db.get(
+        'SELECT a.name FROM figures f JOIN assets a ON a.id=f.portrait WHERE f.id=?',
+        [id],
+      );
+      expect(portrait['name'], 'stek-imagine-1.png');
+    });
+
+    test('an export from the JSON card writer still imports', () async {
+      // The pre-YAML writer's layout: a Tavern-style card and numbered files.
+      final png = Uint8List.fromList([0x89, 0x50, 0x4e, 0x47, 9]);
+      final archive = Archive()
+        ..addFile(ArchiveFile.bytes('photos/0', png))
+        ..addFile(
+          ArchiveFile.bytes(
+            'Keep Figure.json',
+            utf8.encode(
+              const JsonEncoder.withIndent('  ').convert({
+                'spec': 'chara_card_v2',
+                'spec_version': '2.0',
+                'data': {
+                  'name': 'Kasia',
+                  'description': 'You are Kasia.\n\nYou paint.',
+                  'extensions': {
+                    'keep': {
+                      'sex': 'female',
+                      'knowledge': '- Kasia knows.',
+                      'replyRules': 'Seed\nhot load',
+                      'partner': 'Sam',
+                      'photos': [
+                        {
+                          'path': 'photos/0',
+                          'kind': 'photo',
+                          'name': 'kasia.png',
+                          'portrait': true,
+                        },
+                      ],
+                      'route': {
+                        'model': 'Gemma',
+                        'endpoint': 'provider:arliai',
+                        'pin': 'vision',
+                        'effort': 'default',
+                        'budget': 4200,
+                        'capacity': 262144,
+                        'temperature': 1.1,
+                      },
+                    },
+                  },
+                },
+              }),
+            ),
+          ),
+        );
+      final zip = File('${root.path}/kasia.zip');
+      await zip.writeAsBytes(ZipEncoder().encodeBytes(archive));
+      final card = await EditableFigure.read(zip.path);
+      expect(card.name, 'Kasia');
+      expect(card.soul, 'You are Kasia.\n\nYou paint.');
+      expect(card.fields['knowledge'], '- Kasia knows.');
+      expect(card.fields['replyRules'], 'Seed\nhot load');
+      expect(card.fields['partner'], 'Sam');
+      expect(card.models['route']?.temperature, 1.1);
+      expect(card.assets.single.bytes, png);
+      expect(card.assets.single.portrait, isTrue);
+    });
+
+    test('export and restore round trip with a strong passphrase', () async {
+      final vault = await studio();
+      await insertFigure(vault, 'f1', 'Iris');
+      final head = await vault.append(
+        'f1',
+        null,
+        null,
+        'user',
+        'Round trip message.',
+        directed: true,
+      );
+      await vault.db.execute(
+        "INSERT INTO drafts VALUES('f1','Unsent wording')",
+      );
+      await vault.db.execute(
+        "INSERT INTO preferences VALUES('room.option.prepareWandering','on')",
+      );
+      await vault.db.execute('INSERT INTO wandering VALUES(?,?,?,?)', [
+        'f1',
+        head,
+        1,
+        'Only on this device.',
+      ]);
+      final file = File('${root.path}/temp/strong.keepvault');
+      await exportVault(
+        vault,
+        file,
+        'greenhouse glass pane',
+        'greenhouse glass pane',
+      );
+      expect(await file.exists(), isTrue);
+      final destination = await Vault.open(profile: 'restore-123456789abc');
+      await importVault(destination, file, 'greenhouse glass pane');
+      await destination.markRestored();
+      await secure.write(
+        key: Vault.activeProfileKey,
+        value: destination.profile,
+      );
+      await destination.close();
+      final reopened = await Vault.active();
+      addTearDown(reopened.close);
+      expect((await reopened.figure('f1')).head, head);
+      expect((await reopened.history('f1', head)).single.directed, isTrue);
+      expect((await reopened.db.get('SELECT slot,body FROM wandering')), {
+        'slot': 1,
+        'body': null,
+      });
+      expect(
+        await reopened.db.getOptional(
+          "SELECT 1 FROM preferences WHERE key='room.option.prepareWandering'",
+        ),
+        isNull,
+      );
+      expect(
+        (await reopened.history('f1', head)).single.body,
+        'Round trip message.',
+      );
+      expect(
+        (await reopened.db.get('SELECT body FROM drafts'))['body'],
+        'Unsent wording',
+      );
+      expect(
+        (await reopened.db.get('PRAGMA user_version')).values.first,
+        vaultVersion,
+      );
+    });
+  });
+
+  group('voice sample replacement', () {
+    test(
+      'two saves leave exactly one sample and clear the shadowing pref',
+      () async {
+        final vault = await studio();
+        await insertFigure(vault, 'f1', 'Iris');
+        await vault.db.execute(
+          "INSERT INTO preferences VALUES('voice.f1','@system')",
+        );
+        final pcm = VoiceSample(16000, Uint8List(64000));
+        await pcm.save(vault, 'f1');
+        await VoiceSample(24000, Uint8List(96000)).save(vault, 'f1');
+        final rows = await vault.db.getAll(
+          "SELECT id,name FROM assets WHERE figure='f1' AND kind='voice sample'",
+        );
+        expect(rows.length, 1);
+        expect(rows.single['id'], 'voice-f1');
+        expect(rows.single['name'], '24000 Hz PCM');
+        expect(
+          await vault.db.getOptional(
+            "SELECT value FROM preferences WHERE key='voice.f1'",
+          ),
+          isNull,
+        );
+        final saved = await VoiceSample.saved(vault, 'f1');
+        expect(saved!.rate, 24000);
+        expect(saved.pcm.length, 96000);
+      },
+    );
+  });
+
+  group('unsay', () {
+    test('returns text and files and moves the head to the parent', () async {
+      final vault = await studio();
+      await insertFigure(vault, 'f1', 'Iris');
+      final first = await vault.append('f1', null, null, 'user', 'First.');
+      final second = await vault.append(
+        'f1',
+        first,
+        first,
+        'user',
+        'Withdraw me.',
+      );
+      final withdrawn = await vault.unsay('f1', second);
+      expect(withdrawn!.text, 'Withdraw me.');
+      expect(
+        (await vault.db.get("SELECT head FROM figures WHERE id='f1'"))['head'],
+        first,
+      );
+      expect(
+        await vault.db.getOptional('SELECT id FROM messages WHERE id=?', [
+          second,
+        ]),
+        isNull,
+      );
+    });
+  });
+}

@@ -1,0 +1,76 @@
+# Keep protection boundaries
+
+The current production baseline is RC 1.0.1. This document describes Keep’s data protection boundaries.
+
+## Data projections
+
+A device-local vault, encrypted content backup, synced vault and editable Figure are **different projections**, not variants of the same file. The live SQLCipher database and its WAL are protected by a random per-profile key in the OS credential store. Provider definitions/account limits and API credentials are installation configuration, not replicated records. Local user access to an unlocked application and its clipboard is outside at-rest encryption.
+
+| Material | Encrypted backup | Barghest sync | Editable Figure ZIP |
+| --- | --- | --- | --- |
+| Authored Figure text, original album photos and approved source documents | Yes | Yes | Yes |
+| Transcript, branch ancestry/head, diaries, memories, omissions, recollection, attachments, thought assets and coverage | Yes | Yes (portable records, head and era projections) | No |
+| Figure voice reference sample, saved crop variants, weather place | Yes | Yes | No (original editable album artwork only) |
+| Shared user profile, per-Figure After Dark and birthday-sharing switches | Yes | Yes | No |
+| Declared date of birth and local preferences | Yes, in the encrypted preferences projection (subject to model-preference filtering) | No, except the explicit preference allowlist below | No |
+| Provider ID and active model settings | Yes, valid portable references | Yes, valid portable references | Explicit portable overrides only |
+| Private endpoint/model choice | Redacted; see next section | Redacted; preserve recipient-local choice | Actor metadata only; local Director omitted |
+| Provider connection definitions, API keys, account limits, cloud voice keys | No | No | No |
+| Unsent text drafts and seen wandering slots | Yes | No | No |
+| Last room and each What If composer’s Director toggle | No | No | No |
+| Prepared wandering thought and permission to generate it on this device | No | No | No |
+| Router session IDs, device identity, sync membership, recovery material and ledger witnesses | No | Not user-record projections; membership/history handled by the protocol | No |
+| Last Request wire bodies and Enthusiast stats | No | No | No |
+
+The backup includes a broader preferences projection than sync. A setting that is local *for replication* is not necessarily excluded from a password-encrypted backup. The sync allowlist contains explicit palette, top-portrait fit, After Dark direction, reply language, the legacy display-only wandering preference, quiet-hour times and curated Actor/Director lists. Missing rows inherit the current default and do not publish it. Device geometry, birthdate, per-device speech/dictation settings, cached offering controls and paths are not synced.
+
+Sources: [vault projections](lib/vault.dart), [backup](lib/backup.dart), [sync allowlist](lib/sync.dart), [Figure ZIP](lib/figure_file.dart).
+
+## Model connection portability
+
+Backups, sync and editable Figure files share the positive `isProviderRef` identifier rule. A portable reference is `provider:` followed by a lowercase ASCII letter and up to 47 lowercase ASCII letters, digits or hyphens. A directly entered or malformed endpoint is a private connection; a valid provider ID does not itself configure or authenticate a destination.
+
+| Operation | Treatment of an explicit private model selection |
+| --- | --- |
+| Encrypted backup and restore | Actor or Director becomes `Custom model`, with empty endpoint and pin. Cached settings associated with private model endpoints are excluded. |
+| Device sync | The sender publishes the same redacted choice. An existing recipient-local private connection for that role is retained. |
+| Editable Figure export/import | Actor keeps its model metadata with empty endpoint and pin; import retains it as an “Imported model selection” source document. A private Director override is omitted. |
+
+
+
+## Barghest: protected replication, membership and recovery
+
+| Boundary | Current contract |
+| --- | --- |
+| Enrollment | Creating a KV3 vault or joining via KI3 requires explicit user action. A scan alone does not enable uploads. The invitation expires, anchors membership/history and requests admission; the paired owner compares the fingerprint and approves the new device's identity before the recipient confirms the merge. |
+| Membership | Signed chained membership changes authorize individual devices and their epoch key access. Removal rotates future data protection. Recovery uses a separate offline KR3 code and the correct project configuration; it replaces the previous membership and issues a new code. It cannot erase already-downloaded copies. |
+| History | The conditional shared head orders signed publications. Readers verify membership, history continuity and their saved witness, then apply the accepted rows and advance the witness in one SQLite transaction. Server timestamps do not decide content ownership. |
+| Automatic sync | Only paired vaults receive automatic exchange. The foreground REST event stream is a wake-up hint at the configured database origin, not authority to apply rows; actual exchange retains the signed history and membership checks. Android's background job invokes the same ledger, not a separate replication protocol or inference role. |
+| Deletion and cleanup | Tombstones outrank later stale content. Deferred references are settled according to the data relationship. What If descendants can detach from a peer-deleted parent. Explicit cleanup publishes the owner's current authoritative content, unlike ordinary merge. |
+| Confidentiality | Authenticated, purpose-bound encrypted records conceal logical row content and associations. Firebase may observe account IDs, membership/activity, authors and ordinals of frames, object counts, size buckets and timing. Historical commitments persist when superseded content is reclaimed. |
+| Limits | Signatures cannot prove availability or detect universal withholding/permanently isolated observations. Previously admitted devices may retain copies. Keep a separate authenticated content backup; neither the service nor the pairing address replaces private recovery custody. |
+
+The application has no Firebase client SDK; it uses REST and the checked-in [Realtime Database rules](sync/database.rules.json). The implementation is [sync.dart](lib/sync.dart), [ledger_sync.dart](lib/ledger_sync.dart), [ledger_crypto.dart](lib/ledger_crypto.dart), and [native keys](lib/device_keys.dart). Use only current KV3-compatible builds; Kotlin, KV2 and shared-secret readers/writers are not current production formats.
+
+## Blackflag: provider and service disclosures
+
+- The common [transport boundary](lib/blackflag.dart) governs inference, discovery, hosted sync, speech and downloads. Public services use authenticated direct HTTPS; credentials are bound to the reviewed destination. Explicit local model connections are separate. Credential-free public downloads have their own integrity check and redirect behavior.
+- [Provider configuration and encoders](lib/providers.dart), [native formats](lib/native_formats.dart) and [reviewed offers](lib/router_offers.dart) determine the actual request. Direct compatibility does not establish a router's serving company or retention. OpenRouter requests use reviewed model-specific eligible serving tags, zero-retention/data collection options, required parameters and disabled fallback. NanoGPT has its own reviewed routing rule; retired direct routes are refused. The service's actual behavior requires provider evidence.
+- Actor instructions and completed history precede changing recollection, weather and current input; Director's stable quotes precede its task. Anthropic Messages supports explicit ephemeral boundaries where configured. The Responses encoder requests no stored conversation; Gemini uses inline turns; Chat Completions has no explicit breakpoint. No cache warm-ups. Reported usage is evidence, not a guarantee of cache hits or prices.
+- Per-Figure router sessions are local opaque identifiers, excluded from export/sync and renewed after history erase. Model calls disclose the submitted prompt and present attachment to the chosen service. Birthday sharing is opt-in and limited to month/day in the Actor request, rechecked before queued dispatch. Optional weather sends rounded coordinates to the forecast service; the Actor sees only current conditions. Cloud speech discloses played text only to the selected service; system/local voice and local dictation do not require those cloud requests.
+
+The authoring and retrieval contract is in [DISPOSITION.md](DISPOSITION.md); for a provider import use the [versioned template](assets/provider-research.txt).
+
+## History erase, pinning and inspector privacy
+
+Erase clears the Figure's transcript, diary, unpinned memories and conversation-derived records, detaches old source links from retained pins, resets its routing session and removes its local draft. Explicit memory deletion remains terminal whether it was pinned or not. A peer pin edit cannot resurrect a deleted record. Director outputs append interpretations and coverage without rewriting owner pin state.
+
+Last Request is session evidence, not a portable or persistent wire archive. It can contain private conversation and attachments; share only reviewed/redacted receipts. Credentials are sent via the authorized header contract and echoed credentials are redacted in captured responses. Clearing the inspector removes its in-memory evidence; no such operation can recall bytes already disclosed to a provider.
+
+Enthusiast stats keeps request outcome, rate and estimate status on the installation/profile. Only the most recently finished measured operation retains detail fields (provider/model, timing, usage and sizes). It does not store complete request/response bodies or sync/archive its rows. Copying a displayed field writes it to the OS clipboard.
+
+## Navigation and lab disclosure
+
+Installed release navigation accepts only **where**, **list**, **open** and **back**. Screen availability can indicate a selected Figure or receipt but replies do not return Figure names, messages, field values or credentials.
+
+The debug kit adds live control discovery and input only for the isolated debuggable lab. Inspection returns the route, reachable controls, caption, state and scroll directions, not ordinary field values or document bodies. Captions can include visible lab names. Public named fields support explicit read/fill; protected fields, credentials and recovery input remain app-only. Use the normal UI actions, not an alternate data-write surface. A view token binds an action to the observed route. See [development kit](docs/development.md#development-kit) and [app navigation](lib/navigation.dart).

@@ -1,0 +1,30 @@
+# Keep — RC 1.0.1
+
+## Changes
+
+- The + at the start of the draft opens Director mode, attachments and conversation tools. Submenus open beside the menu on wide screens and use the same panel on phones. Shift+Tab still switches modes in the draft.
+
+## RC 1.0.0
+
+- Keep returns to the most recently visited surviving chat after a Figure is deleted. Editing another Figure from the gallery keeps the current chat selected.
+- The Figures gallery lists one Figure per row on phones. Wide windows show two large portrait cards per row, with the edit button above the name.
+- In a Figure or What If draft, Shift+X types an asterisk and Shift+Tab switches between writing as your character and directing the scene. Ctrl+Enter sends on Windows and Android with a keyboard attached.
+- Press Ctrl+/ from chat or open Keyboard shortcuts in offline Help for the full list.
+
+## Alpha 3.4.1
+
+- Windows verifies a replacement export before overwriting the selected backup. Figure album exports check file sizes before loading their contents.
+- Restore rejects damaged chat branches and missing record identities. Switching vaults saves the departing room's draft and keeps the current vault usable if the switch fails.
+- The open Figures gallery reflects synced edits. Local speech model downloads time out when the server stalls while sending headers or handling a redirect.
+
+## Alpha 3.4.0
+
+- Enthusiast stats has a tab for each provider you use. The speed meter divides readable reply tokens by total elapsed time across completed replies. Queueing and streaming pauses count. The first launch of each vault clears the previous speed measurements.
+- Keep reopens the last Figure or What If chat. Each What If remembers its Director toggle, with a muted gold composer outline while directing.
+- Windows composer and button outlines have softer edges.
+
+## Alpha 3.3.0
+
+- The Actor gets clearer guidance on speaker perspective, uncertainty and the point of the current exchange. Unpinned recall follows a concrete change of subject.
+- Reply actions no longer offer a private thought. Editing a Figure reply saves the edit directly.
+- Wandering Thoughts can be prepared automatically on this device when enabled. The portrait pip opens the ready text immediately. Close with × or a tap outside, reopen, or save the thought to Memory.

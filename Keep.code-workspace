@@ -1,0 +1,143 @@
+{
+  "folders": [
+    {
+      "name": "Keep",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/.dart_tool": true,
+      "**/.flutter-plugins-dependencies": true,
+      "build": true,
+      "android/.gradle": true,
+      "android/.kotlin": true,
+      "android/local.properties": true,
+      "android/app/.cxx": true,
+      "android/app/src/main/java/io/flutter/plugins": true,
+      "windows/flutter/ephemeral": true,
+      "windows/flutter/generated_*": true,
+      "**/*.iml": true,
+      ".idea": true
+    },
+    "files.watcherExclude": {
+      "**/build/**": true,
+      "**/.dart_tool/**": true,
+      "**/windows/flutter/ephemeral/**": true,
+      "**/.gradle/**": true
+    }
+  },
+  "extensions": {
+    "recommendations": [
+      "dart-code.flutter",
+      "jetbrains.kotlin-server",
+      "llvm-vs-code-extensions.vscode-clangd"
+    ]
+  },
+  "launch": {
+    "configurations": [
+      {
+        "name": "Keep · Windows",
+        "type": "dart",
+        "request": "launch",
+        "program": "lib/main.dart",
+        "deviceId": "windows"
+      },
+      {
+        "name": "Keep · selected device",
+        "type": "dart",
+        "request": "launch",
+        "program": "lib/main.dart"
+      }
+    ]
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "Keep · Analyze",
+        "type": "process",
+        "command": "pwsh",
+        "args": [
+          "-NoProfile",
+          "-Command",
+          ". ./Enter-Development.ps1; flutter analyze --no-pub; exit $LASTEXITCODE"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "Keep · Build Windows",
+        "type": "process",
+        "command": "pwsh",
+        "args": [
+          "-NoProfile",
+          "-Command",
+          ". ./Enter-Development.ps1; flutter build windows --release --no-pub; exit $LASTEXITCODE"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "Keep · Build Galaxy",
+        "type": "process",
+        "command": "pwsh",
+        "args": [
+          "-NoProfile",
+          "-Command",
+          ". ./Enter-Development.ps1; flutter build apk --release --split-per-abi --target-platform android-arm64 --no-pub; exit $LASTEXITCODE"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "Keep · Build Windows device keys",
+        "type": "process",
+        "command": "pwsh",
+        "args": [
+          "-NoProfile",
+          "-Command",
+          ". ./Enter-Development.ps1; ./migration/Build-Native.ps1 -Platform Windows; exit $LASTEXITCODE"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "Keep · Build Android device keys",
+        "type": "process",
+        "command": "pwsh",
+        "args": [
+          "-NoProfile",
+          "-Command",
+          ". ./Enter-Development.ps1; ./migration/Build-Native.ps1 -Platform Android; exit $LASTEXITCODE"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "Keep · Package signed release",
+        "type": "process",
+        "command": "pwsh",
+        "args": [
+          "-NoProfile",
+          "-Command",
+          ". ./Enter-Development.ps1; ./Release.ps1; exit $LASTEXITCODE"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": []
+      }
+    ]
+  }
+}

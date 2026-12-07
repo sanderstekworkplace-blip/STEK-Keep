@@ -1,0 +1,33 @@
+# Privacy
+
+Keep is built around a device-local vault. SandersTek operates no Keep account or model-inference service. You choose which providers and optional services receive data.
+
+## Stored on your devices
+
+Figures, conversations, diaries, memories, attachments and profile information live in the local vault. The database and its write-ahead log use SQLCipher with a key held by the platform credential store. Keep also stores provider credentials in device-local protected storage. Anyone with access to your unlocked app or exported unencrypted files may be able to read the content.
+
+## External services
+
+| Feature | Disclosure |
+| --- | --- |
+| Actor and Director | The configured model provider receives readable instructions, selected conversation context, profile and Figure material, relevant memories and any supported attachments included in the request. |
+| Cloud speech | The selected cloud synthesis service receives text to synthesize and its authentication information. Local voice options are available. |
+| Weather | The optional weather service receives the chosen place or approximate location for forecasts. |
+| Model downloads | Download hosts receive the normal metadata of an HTTPS download. |
+| Device sync | Your own Firebase project receives encrypted records and protocol metadata, including account/device identifiers, activity, encrypted object sizes and timing. |
+
+Model and cloud-service retention depends on the provider and route you choose. Keep's Last Request inspector shows the assembled request and response, and can contain sensitive content. Review it before sharing screenshots or receipts.
+
+## Backup, export and sharing
+
+Portable vault backups are password-encrypted. Editable Figure ZIPs contain ordinary readable character material and album files. Provider credentials are excluded from both backup and sync. Sync requires explicit pairing and owner approval. Removing a device prevents future epoch access but cannot erase its existing copies. Android system backup is disabled by the app.
+
+## Permissions and retention
+
+Android uses network access, optional approximate location for weather, optional camera access for pairing and the system scheduler for sync. Permission prompts are controlled by Android. Windows dictation uses the microphone when enabled. The application can use the platform's speech services and file pickers.
+
+Local content stays until erased or removed from the vault. Erasing chat history retains pinned memories and the Figure. Backups, exported files, remote encrypted objects and any content previously received by providers have their own retention and deletion boundaries. Clear those separately when required.
+
+See [data protection](PROTECTION-AUDIT.md) for the exact storage and replication projections.
+
+Keep is intended for adults aged 18 or older.

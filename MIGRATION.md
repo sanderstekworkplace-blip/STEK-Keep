@@ -1,0 +1,34 @@
+# Vault migration and format compatibility
+
+Current production baseline: RC 1.0.1, build 2063. Application release, live database schema, portable backup, editable card and hosted wire protocol have separate versions. See [product version](PRODUCT-VERSION.md) and [protection boundaries](PROTECTION-AUDIT.md).
+
+## What the current app reads and writes
+
+| Format | Write / read support | Purpose |
+| --- | --- | --- |
+| Live encrypted SQLite vault | Schema 22. Opening schema 20 or 21 preserves existing turns as originally authored and adds a Director flag for new turns. Schema 20 also gains the prepared Wandering Thought text column. | The per-device room selection and composer modes stay in this vault. |
+| Password-protected Keep vault backup | Writes archive 21 with direction attribution. Reads archives 19, 20 and 21. | Restore into a fresh encrypted profile. Update both paired apps to display directed turns with their attribution. |
+| Editable Keep Figure ZIP | Writes `Keep Figure.yaml` format 1; also reads older Keep-generated `Keep Figure.json` cards. | Authored identity and album, compatible model selection; not a transcript or account backup. |
+| Hosted sync | KV3 signed ledger, KI3 invitation, KR3 recovery. | Explicitly approved membership and ongoing convergence between devices running a compatible build. |
+| Kotlin Keep / Keep-Mobile 2.8 and early Flutter archives | Historical readers are retired in current production. | Recover with the appropriate historical reader/build against a **copy**, then export a compatible portable backup. Current Keep does not directly parse KEEPDEV2 or arbitrary Tavern cards. |
+
+The current owning readers are [vault.dart](lib/vault.dart), [backup.dart](lib/backup.dart), [figure_file.dart](lib/figure_file.dart), [figure_card.dart](lib/figure_card.dart) and [ledger_sync.dart](lib/ledger_sync.dart). Never substitute a live database for a portable backup.
+
+## Restore or transfer a current vault
+
+The Windows Save As picker can replace an existing export. Keep verifies a sibling copy in the selected directory before renaming it into place. An interrupted copy leaves the previously saved file usable. If the process terminates before cleanup, the directory can also contain an unpublished `.keep-*.tmp` file. Android hands the staged export to the selected document provider, which owns its final write.
+
+Restore checks every message branch, including branches outside the current room cursor. A branch must reach a root message by following its parent IDs. A circular branch rejects the restore and rolls back the fresh destination. A missing or binary record identity also rejects the restore with the affected table name. The owner can select a healthy archive from the same picker. Local Enthusiast stats have a separate migration. The first opening of each vault with rate-only history resets those measurements. Portable backup and sync exclude those rows.
+
+1. In **Vault**, use **Save encrypted backup**. Enter the password twice; new exports reject trivial or short choices. Keep the original file and password privately.
+2. On the destination use **Open backup in a separate vault** with that file's original password. The import authenticates the archive, compares copied contents and validates references before activating the fresh profile. Older passwords remain accepted for existing supported backups.
+3. Check the restored Figures, branches, assets, memories and choices. Switch between local profiles in Vault. Delete only an inactive restored profile after reviewing the listed contents.
+4. Configure providers and credentials on the destination. For ongoing sync, use Device sync to create or join a compatible KV3 vault with explicit approval. A local restore does not recreate a device's pairing, recovery identity, account credentials or stats.
+
+The backup stores portable records as defined in source; it deliberately retains additional local content such as drafts and preferences. The [protection matrix](PROTECTION-AUDIT.md#data-projections) distinguishes it from sync and Figure export.
+
+## Editable Figure interchange
+
+Open **Figures → Import Figure**, choose the ZIP, review its name, identity and contents, and save as a separate copy if the name collides. Save adds the Figure, assets and valid role overrides in one transaction with new IDs. The current writer uses a readable YAML card with typed album filenames under photos/. Keep-generated earlier JSON exports remain readable, not generic third-party cards. Conversion to other character-card formats belongs to separate tools.
+
+The archive and expansion are bounded to 512 MiB, an individual album item to 32 MiB and the card to 8 MiB. Import checks the complete manifest and reports invalid card fields by line. Preserve original album bytes; editable exports do not carry transcript history, conversation-derived records, profile preferences, portrait crop records or credentials. See the [card implementation](lib/figure_card.dart).

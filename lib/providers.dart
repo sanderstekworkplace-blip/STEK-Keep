@@ -1,0 +1,585 @@
+import 'attachments.dart';
+import 'router_offers.dart';
+import 'native_formats.dart';
+import 'blackflag.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'vault.dart';
+
+Never _invalid(String msg) => throw FormatException(msg);
+
+Uri checkedEndpoint(String value) {
+  final uri = Uri.parse(value);
+  final local = localModelHost(uri.host);
+  if (uri.host.isEmpty ||
+      uri.authority.contains('@') ||
+      uri.hasFragment ||
+      uri.hasQuery ||
+      value.contains('\\') ||
+      value.trim() != value ||
+      (!local && uri.port != 443) ||
+      !(uri.scheme == 'https' || (local && uri.scheme == 'http'))) {
+    _invalid(
+      'Use HTTPS, or HTTP on localhost or a private IP. Remove credentials, queries and fragments.',
+    );
+  }
+  return uri;
+}
+
+void _keys(Map map, String allowed) {
+  for (final k in map.keys) {
+    if (!allowed.split(' ').contains(k)) _invalid('Unknown field "$k".');
+  }
+}
+
+String _text(Object? value, String label, [int max = 160]) {
+  if (value is! String ||
+      value.trim().isEmpty ||
+      value.length > max ||
+      value.contains(RegExp(r'[\x00-\x1f]'))) {
+    _invalid('Invalid $label.');
+  }
+  return value;
+}
+
+String _choice(Object? value, String options, String label) {
+  if (!options.split(' ').contains(value)) {
+    _invalid('Invalid $label. Choose from $options.');
+  }
+  return value as String;
+}
+
+List _list(Object? value, String label, int max) {
+  if (value is! List || value.length > max) _invalid('Invalid $label list.');
+  return value;
+}
+
+int? positive(Object? value) {
+  final n = int.tryParse(value.toString());
+  return n != null && n > 0 ? n : null;
+}
+
+// A provider definition describes the external protocol and discovery contract,
+// separate from the owner's local account and a Figure's model controls.
+// A generic chat-compatible URL does not imply other parameters or capabilities.
+// Check native_formats.dart when changing any option; a UI field with no matching
+// encoder would give the owner a false impression that the selected control works.
+class ProviderConfig {
+  final Map<String, dynamic> json;
+  String get id => json['id'];
+  String get ref => 'provider:$id';
+  String get name => json['name'];
+  Uri get endpoint => Uri.parse(json['endpoint']);
+  bool get needsCredential => json['auth'] != 'none';
+  late final protocol =
+      ProviderProtocol.values
+          .where((p) => p.wireName == json['protocol'])
+          .firstOrNull ??
+      _invalid(
+        'Invalid protocol. Choose from ${ProviderProtocol.values.map((p) => p.wireName).join(' ')}.',
+      );
+  bool get anthropic => protocol == ProviderProtocol.anthropic;
+  bool get gemini => protocol == ProviderProtocol.gemini;
+  Uri inferenceUri(String model, bool streaming) {
+    if (!gemini) return endpoint;
+    final id = model.startsWith('models/') ? model.substring(7) : model;
+    if (!RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,160}$').hasMatch(id)) {
+      throw const FormatException('Invalid Gemini model ID.');
+    }
+    final sse = streaming && json['stream'] != 'none';
+    return endpoint.replace(
+      pathSegments: [
+        ...endpoint.pathSegments.where((p) => p.isNotEmpty),
+        '$id:${sse ? 'streamGenerateContent' : 'generateContent'}',
+      ],
+      queryParameters: sse ? {'alt': 'sse'} : null,
+    );
+  }
+
+  WireCredential? credential(String key) => !needsCredential
+      ? null
+      : (
+          origin: endpoint,
+          header: protocol.header,
+          value: protocol.auth == 'bearer' ? 'Bearer $key' : key,
+        );
+  List get parameters => json['parameters'];
+  List<String> get efforts => [
+    'default',
+    ...?(json['reasoning']?['values'] as List?)?.cast<String>(),
+  ];
+  String get destinations => [
+    endpoint.toString(),
+    if (json['discovery']?['auth'] != null &&
+        json['discovery']?['auth'] != 'none')
+      endpoint.resolve(json['discovery']['path']).toString(),
+  ].join('\n');
+  ProviderConfig(this.json) {
+    final j = json;
+    _keys(
+      j,
+      'version id name researched sources endpoint protocol auth parameters stream discovery status reasoning plans billing cache notes routerHosts',
+    );
+    if (j['version'] is! int || j['version'] != 1) {
+      _invalid('Expected Keep provider version 1.');
+    }
+    if (!isProviderRef("provider:${_text(j['id'], 'provider ID')}")) {
+      _invalid('Invalid provider ID.');
+    }
+    _text(j['name'], 'name');
+    checkedEndpoint(_text(j['endpoint'], 'endpoint', 2048));
+    final date = _text(j['researched'], 'research date');
+    if (!RegExp(r'^\d{4}-\d\d-\d\d$').hasMatch(date) ||
+        DateTime.tryParse(date)?.toIso8601String().split('T').first != date) {
+      _invalid('Use a calendar date (YYYY-MM-DD).');
+    }
+    final sources = _list(j['sources'], 'sources', 12);
+    if (sources.isEmpty) _invalid('Supply a documentation source.');
+    for (final s in sources) {
+      final u = Uri.parse(_text(s, 'source URL', 2048));
+      if (u.scheme != 'https' ||
+          u.host.isEmpty ||
+          u.authority.contains('@') ||
+          u.hasFragment ||
+          u.hasQuery && !RegExp(r'^lang=[a-zA-Z-]{2,10}$').hasMatch(u.query)) {
+        _invalid(
+          'Documentation requires a public HTTPS URL without credentials.',
+        );
+      }
+    }
+    _choice(j['auth'], '${protocol.auth} none', 'authentication');
+    _choice(
+      j['stream'],
+      protocol == ProviderProtocol.chat ? 'sse sse-usage none' : 'sse none',
+      'streaming mode',
+    );
+    for (final p in _list(j['parameters'], 'parameters', 3)) {
+      _choice(p, 'temperature ${protocol.budgets}', 'request parameter');
+    }
+    final budgets = parameters.where((p) => p != 'temperature');
+    if (parameters.toSet().length != parameters.length ||
+        budgets.length > 1 ||
+        protocol != ProviderProtocol.chat && budgets.isEmpty) {
+      _invalid('Choose one output budget field: ${protocol.budgets}.');
+    }
+    for (final section in ['discovery', 'status']) {
+      if (!j.containsKey(section)) continue;
+      final m = j[section];
+      if (m is! Map) _invalid('Expected a $section object.');
+      _keys(
+        m,
+        'path auth rows id context vision thinking available group category hourlyTokens firstTokenMs totalMs',
+      );
+      final path = _text(m['path'], 'catalog path', 2048);
+      if (!RegExp(r'^/[A-Za-z0-9_./~-]+$').hasMatch(path) ||
+          path.startsWith('//') ||
+          path.split('/').any((p) => p == '.' || p == '..') ||
+          endpoint.resolve(path).origin != endpoint.origin) {
+        _invalid('Use a catalog path on the credential origin.');
+      }
+      _choice(
+        m['auth'],
+        section == 'status' || !needsCredential
+            ? 'none'
+            : '${protocol.auth} none',
+        'catalog authentication',
+      );
+      for (final k in {
+        'id',
+        ...m.keys.where((k) => k != 'path' && k != 'auth'),
+      }) {
+        if (!RegExp(
+          r'^[A-Za-z_][A-Za-z0-9_]{0,63}$',
+        ).hasMatch(_text(m[k], '$section.$k'))) {
+          _invalid('Expected a single JSON property for $k.');
+        }
+      }
+    }
+    if (j.containsKey('status') && !j.containsKey('discovery')) {
+      _invalid('A status catalog needs discovery.');
+    }
+    if (j.containsKey('reasoning')) {
+      final m = j['reasoning'];
+      if (m is! Map) _invalid('Expected a reasoning object.');
+      _keys(m, 'field values');
+      _choice(
+        m['field'],
+        protocol.reasoning ??
+            _invalid('This protocol has its own reasoning controls.'),
+        'reasoning field',
+      );
+      final values = _list(m['values'], 'efforts', 7);
+      if (values.isEmpty || values.toSet().length != values.length) {
+        _invalid('Supply distinct supported efforts.');
+      }
+      for (final e in values) {
+        _choice(
+          e,
+          'none minimal low medium high xhigh max',
+          'reasoning effort',
+        );
+      }
+    }
+    final names = <String>{};
+    for (final plan in _list(j['plans'] ?? [], 'plans', 20)) {
+      if (plan is! Map) _invalid('Expected a plan object.');
+      _keys(plan, 'name context parallel priority');
+      if (!names.add(_text(plan['name'], 'plan name'))) {
+        _invalid('Duplicate plan name.');
+      }
+      for (final k in ['context', 'parallel']) {
+        if (plan.containsKey(k) &&
+            (plan[k] is! int || positive(plan[k]) == null)) {
+          _invalid('Invalid plan $k.');
+        }
+      }
+      if (plan.containsKey('priority')) _text(plan['priority'], 'priority');
+    }
+    if (j.containsKey('billing')) {
+      _choice(j['billing'], 'subscription metered unknown', 'billing');
+    }
+    if (j.containsKey('cache')) {
+      _choice(j['cache'], 'automatic ephemeral unsupported unknown', 'cache');
+    }
+    if (j['cache'] == 'ephemeral' && !anthropic) {
+      _invalid('Explicit cache breakpoints require Anthropic Messages.');
+    }
+    if (gemini && !endpoint.path.endsWith('/models')) {
+      _invalid('Use the Gemini model collection URL ending in /models.');
+    }
+    if (isRouterHost(endpoint) && j['protocol'] != 'chat-completions') {
+      _invalid('Reviewed OpenRouter offers use Chat Completions.');
+    }
+    if (j.containsKey('routerHosts')) {
+      final entries = j['routerHosts'];
+      if (!isRouterHost(endpoint) || entries is! Map || entries.length > 500) {
+        _invalid('Host restrictions require an OpenRouter endpoint.');
+      }
+      for (final entry in entries.entries) {
+        _text(entry.key, 'routed model ID');
+        final hosts = _list(entry.value, 'allowed hosts', 32);
+        if (hosts.isEmpty ||
+            hosts.any(
+              (h) =>
+                  h is! String ||
+                  !RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9./_-]{0,127}$').hasMatch(h),
+            )) {
+          _invalid('Specify the reviewed serving hosts for this model.');
+        }
+      }
+    }
+    if (j.containsKey('notes')) _text(j['notes'], 'notes', 4096);
+  }
+  static ProviderConfig parse(String text) {
+    if (utf8.encode(text).length > 65536) {
+      _invalid('Provider files must fit in 64 KiB.');
+    }
+    final j = jsonDecode(text);
+    if (j is! Map<String, dynamic>) {
+      _invalid('Expected a JSON provider object.');
+    }
+    return ProviderConfig(j);
+  }
+
+  Map<String, Object?> options(ModelSettings route, bool stream, int budget) {
+    final effort = route.effort;
+    if (!efforts.contains(effort)) {
+      throw StateError(
+        'This provider does not document "$effort" reasoning. Choose a supported effort in the model settings.',
+      );
+    }
+    return {
+      if (stream && json['stream'] != 'none') 'stream': true,
+      if (stream && json['stream'] == 'sse-usage')
+        'stream_options': {'include_usage': true},
+      for (final field in parameters)
+        if (field == 'temperature' && route.temperature != null)
+          'temperature': route.temperature
+        else if (field != 'temperature')
+          field as String: budget,
+      if (effort != 'default' &&
+          json['reasoning']['field'] == 'reasoning.effort')
+        'reasoning': {'effort': effort}
+      else if (effort != 'default')
+        'reasoning_effort': effort,
+    };
+  }
+}
+
+Map<String, Object?> modelEnvelope(
+  ProviderConfig config,
+  String model,
+  Map<String, Object?> options,
+  List<Map<String, String>> messages,
+  TurnFile? image, {
+  int? sourceBoundary,
+  String? session,
+}) {
+  // A router endpoint can change its serving company while the URL stays
+  // identical. Bind the request to the model's reviewed hosts and reject a
+  // missing policy before a byte of private conversation leaves the device.
+  final host = config.endpoint.host.toLowerCase().replaceFirst(
+    RegExp(r'\.$'),
+    '',
+  );
+  if (host == 'parasail.io' ||
+      host.endsWith('.parasail.io') ||
+      host == 'api.z.ai') {
+    throw StateError(
+      'This direct provider was retired in Keep. Choose another serving destination.',
+    );
+  }
+  if (isRouterHost(config.endpoint)) {
+    final reviewed = reviewedRouterOffers[model];
+    final hosts = config.json['routerHosts']?[model] as List? ?? reviewed;
+    if (reviewed == null ||
+        hosts == null ||
+        hosts.isEmpty ||
+        hosts.any((h) => !reviewed.contains(h)) ||
+        session == null) {
+      throw StateError(
+        'This model has no matching reviewed standard-tier OpenRouter offer. Check the model and exact serving tags.',
+      );
+    }
+    options = {
+      ...options,
+      'provider': {
+        'only': hosts,
+        'allow_fallbacks': false,
+        'require_parameters': true,
+        'zdr': true,
+        'data_collection': 'deny',
+      },
+      'service_tier': 'default',
+      'session_id': session,
+    };
+  } else if (host == 'nano-gpt.com' || host.endsWith('.nano-gpt.com')) {
+    // NanoGPT is also a router, but does not speak OpenRouter's ZDR or
+    // session protocol. This exact offer is the original reviewed pin.
+    if (model != 'z-ai/glm-5.3') {
+      throw StateError('This NanoGPT model has no reviewed serving host.');
+    }
+    options = {
+      ...options,
+      'provider': {
+        'only': ['deepinfra'],
+      },
+    };
+  } else if (config.endpoint.origin == 'https://api.openai.com') {
+    options = {...options, 'store': false};
+  }
+  // Only Messages understands explicit breakpoints. Weather, diary and
+  // owner directions belong past the last complete history exchange.
+  return config.protocol.envelope(
+    model,
+    options,
+    messages,
+    image,
+    sourceBoundary: sourceBoundary,
+    ephemeral: config.anthropic && config.json['cache'] == 'ephemeral',
+  );
+}
+
+// Account limits belong to the configured provider identity, not a selected
+// model, Figure, or role. Splitting admission by route would let concurrent
+// ordinary turns and Director work exceed a single account's declared capacity.
+// The live single-slot trial verified the already-running request, interactive
+// waiter, then discretionary waiter order (VERIFICATION.md). This is not a
+// provider-wide quota shared across separate devices or installations.
+class ProviderAccount {
+  final ProviderConfig config;
+  final String key;
+  final int? context, parallel;
+  const ProviderAccount(this.config, this.key, this.context, this.parallel);
+  int capacity(ModelSettings route) =>
+      context != null && context! < route.capacity ? context! : route.capacity;
+  // Actor, Director and recollection share the same slots on this account.
+  // Occupied slots stay in the list through hand-off, so a new arrival cannot
+  // jump ahead of a waiter. Interactive replies get first claim on a release.
+  static final _requests =
+      <String, List<({bool interactive, Completer<void> ready})>>{};
+  Future<void Function()> admit(bool interactive) async {
+    final queue = _requests.putIfAbsent(config.id, () => []);
+    final slot = (interactive: interactive, ready: Completer<void>());
+    if (parallel == null || queue.length < parallel!) slot.ready.complete();
+    queue.add(slot);
+    await slot.ready.future;
+    return () {
+      queue.remove(slot);
+      if (queue.isEmpty) _requests.remove(config.id);
+      final waiting = queue.where((s) => !s.ready.isCompleted);
+      final next =
+          waiting.where((s) => s.interactive).firstOrNull ??
+          waiting.firstOrNull;
+      next?.ready.complete();
+    };
+  }
+
+  static const _store = 'keep.providers.v1';
+  static Future<List<ProviderAccount>> all() async {
+    final rows = jsonDecode(await secure.read(key: _store) ?? '{}') as Map;
+    return [
+      for (final row in rows.values)
+        ProviderAccount(
+          ProviderConfig(row['config']),
+          row['key'],
+          row['context'],
+          row['parallel'],
+        ),
+    ];
+  }
+
+  static Future<ProviderAccount> forRoute(ModelSettings route) async {
+    final a = (await all())
+        .where((a) => a.config.ref == route.endpoint)
+        .firstOrNull;
+    if (a == null) {
+      throw StateError(
+        route.model.isEmpty
+            ? 'Choose a provider and shared model in Settings → Models & providers.'
+            : 'Reassign "${route.model}" in Models & providers. Its provider is not configured on this device.',
+      );
+    }
+    return a;
+  }
+
+  // Connection details and credentials belong to this installation. Figures
+  // reference a provider ID, so changing a connection invalidates its catalog
+  // without rewriting explicit Actor or Director preferences.
+  static Future<void> store(String id, ProviderAccount? account) async {
+    await secure.update(_store, (value) {
+      final map = jsonDecode(value ?? '{}') as Map;
+      if (account == null) {
+        map.remove(id);
+      } else {
+        map[id] = {
+          'config': account.config.json,
+          'key': account.key,
+          'context': account.context,
+          'parallel': account.parallel,
+        };
+      }
+      return jsonEncode(map);
+    });
+    _catalog.remove(id);
+  }
+
+  static final _http = privateClient(allowLocalModels: true)
+    ..connectionTimeout = const Duration(seconds: 15);
+  static final _catalog =
+      <String, ({DateTime at, Future<List<CatalogModel>> rows})>{};
+  Future<List<CatalogModel>> models({bool refresh = false}) {
+    final cached = _catalog[config.id];
+    if (!refresh &&
+        cached != null &&
+        DateTime.now().difference(cached.at) < const Duration(minutes: 5)) {
+      return cached.rows;
+    }
+    final rows = _loadModels();
+    _catalog[config.id] = (at: DateTime.now(), rows: rows);
+    return rows.onError((Object error, StackTrace trace) {
+      // A refresh can finish before an older request fails. Only the failed
+      // fetch's own cache entry may be evicted.
+      if (identical(_catalog[config.id]?.rows, rows)) {
+        _catalog.remove(config.id);
+      }
+      Error.throwWithStackTrace(error, trace);
+    });
+  }
+
+  Future<List<CatalogModel>> _loadModels() async {
+    final discovery = config.json['discovery'];
+    if (discovery == null) return [];
+    Future<List> fetch(Map m) async {
+      final req = await privateRequest(
+        _http,
+        'GET',
+        config.endpoint.resolve(m['path']),
+        credential: m['auth'] == 'none' ? null : config.credential(key),
+      );
+      try {
+        final res = await req.close().timeout(const Duration(seconds: 20));
+        if (res.statusCode != 200) {
+          throw HttpException(
+            'Catalog returned HTTP ${res.statusCode}',
+            uri: req.uri,
+          );
+        }
+        final body = await boundedJson(res, 16 * 1024 * 1024);
+        final list = m['rows'] == null
+            ? body
+            : body is Map
+            ? body[m['rows']]
+            : null;
+        if (list is! List) {
+          _invalid('The configured catalog row mapping did not return a list.');
+        }
+        return list;
+      } finally {
+        req.abort();
+      }
+    }
+
+    final models = <String, CatalogModel>{};
+    void addRows(Map mapping, List rows, bool extra) {
+      for (final row in rows.whereType<Map>()) {
+        final id = row[mapping['id']];
+        if (id is! String || id.trim().isEmpty || id.length > 512) continue;
+        if (extra && !models.containsKey(id)) continue;
+        final model = models.putIfAbsent(id, () => CatalogModel(id));
+        Object? get(String k) => row[mapping[k]];
+        model.context ??= positive(get('context'));
+        if (get('thinking') case final bool v) model.thinking ??= v;
+        if (get('vision') case final bool v) model.vision ??= v;
+        if (get('available') case final bool v) model.available = v;
+        if (get('group') case final String v) model.group = v;
+        if (get('category') case final String v) model.category = v;
+        model.firstMs ??= positive(get('firstTokenMs'));
+        model.totalMs ??= positive(get('totalMs'));
+        final counts = get('hourlyTokens');
+        if (counts is Map) {
+          final now = DateTime.now().toUtc();
+          final hour = DateTime.utc(now.year, now.month, now.day, now.hour);
+          model.tokens = 0;
+          for (final e in counts.entries) {
+            final stamp = e.key.toString();
+            if (!RegExp(r'^\d{4}-\d\d-\d\dT\d\d$').hasMatch(stamp)) continue;
+            final time = DateTime.tryParse('$stamp:00:00Z');
+            if (time != null &&
+                !time.isAfter(hour) &&
+                hour.difference(time).inHours < 48) {
+              model.tokens = model.tokens! + (positive(e.value) ?? 0);
+            }
+          }
+        }
+      }
+    }
+
+    addRows(discovery, await fetch(discovery), false);
+    final status = config.json['status'];
+    if (status != null) {
+      try {
+        addRows(status, await fetch(status), true);
+      } on Exception {
+        /* Public statistics are optional. */
+      }
+    }
+    return models.values.toList()..sort((a, b) => a.id.compareTo(b.id));
+  }
+}
+
+class CatalogModel {
+  final String id;
+  int? context, firstMs, totalMs, tokens;
+  bool? thinking, vision, available;
+  String? group, category;
+  CatalogModel(this.id);
+  String get details => [
+    ?category,
+    if (context != null) '$context context',
+    if (vision == true) 'images',
+    if (thinking == true) 'reasoning',
+    if (available == false) 'reported offline',
+  ].join(' · ');
+}

@@ -1,0 +1,39 @@
+Keep for web research — Alpha 3.4.1 (Windows x64 and Android arm64)
+
+Attach this file to a fresh chat with the research question, a relevant source excerpt or a redacted Last Request receipt. It gives a researcher current product context without access to the repository or earlier conversations.
+
+What Keep is
+
+SandersTek Keep is an adult-oriented application for ongoing conversations with authored characters called Figures. The owner writes a Figure's identity, voice, dialogue examples, relationships, setting and lore; the Soul is the authored identity. A good reply sounds like that particular Figure, remembers events on the active branch, and leaves the owner's words and actions to the owner. The owner can leave Director mode enabled across What If turns, edit or regenerate a reply, exclude material from future requests, and revisit alternate branches.
+
+What happens on a turn
+
+Keep first commits the user turn and its attachments, even if no provider works yet. It assembles the Actor's authored instructions, eligible context and recent history, current input and any enabled direction/conditions. It encodes one request for the selected endpoint, streams the reply, and commits visible prose to its original conversation branch. Marked private appendices stay out of the reply. Wandering Thoughts use a separate, device-opted-in Actor request while the room is open. Last Request shows the actual request body, provider response, processed reply, retrieved sources, timing and usage. A fact might be absent from the request, present but ignored by the model, or present in the response but lost in processing or presentation. Distinguish those cases before recommending a change.
+
+The encrypted vault retains original messages through recollection. Older complete exchanges can be condensed for the model, not replaced in storage. Memory pins survive history erase; unpinned memories and transcript are deleted. What If starts an independent Figure room from a snapshot. The separately selected Director reflects at rest only on eligible pairs; automatic diary and learning start off and have independent consent and coverage. Existing eligible diary passages can reach the Actor even when automatic writing is off. A model's inference, source eligibility and the UI's portrayal are different responsibilities.
+
+When the effective Actor model accepts images, the room offers an image picker. An image-only or text-and-image turn presents the picture in the context of the owner showing it to the Figure, using that Actor's selected provider; there is no separate image-analysis model.
+
+Current data and interchange
+
+Editable Figure exports are ZIPs with Keep Figure.yaml format 1 and typed album files (for example photos/0.png). They carry authored text and compatible explicit model choices, not the owner's profile or private conversation. Keep also reads its previous Keep-generated JSON card layout; arbitrary third-party card conversion is outside the app. Password-encrypted backups are portable content snapshots that restore into a separate vault. Barghest pairs owner-controlled devices through a Firebase project with signed membership and history, explicit approval and an offline recovery code. Provider connections, credentials and account limits remain on the installation that configured them. An encrypted backup carries more of the local preferences than device sync. No legacy Kotlin reader remains in current production.
+
+Paired foreground apps reconcile on local edits and remote-head events, with bounded polling fallback. Android also schedules periodic network- and battery-constrained reconciliation when backgrounded, including cold-process execution. These paths all use the same authenticated ledger. The OS can defer background execution; reopening Keep catches up immediately. Samsung sleeping/deep sleeping policies can further restrict execution.
+
+Voice, media and diagnostics
+
+Keep can read text using a system voice, local Pocket TTS or an explicitly configured Google Cloud or xAI voice. Windows dictation uses local Parakeet; Android uses the chosen keyboard. A Figure's writing voice, spoken audio and the owner's microphone input are different features. Optional weather adds only fresh conditions to Actor context. Enthusiast stats groups measurements by provider on this device. The current 30-reply block and lifetime rate each divide total readable output tokens by total elapsed minutes for completed conversations. Elapsed time includes preparation, waiting for an account slot, streaming pauses and saving. A rate with estimated readable tokens carries an ≈. Other operations, failures and cancellations have separate counts. Last Request is session-only, while summarized stats persist.
+
+If the question is about a provider
+
+Settings → Models & providers → Providers exports a version 1 research template. For a new provider, attach that template and the service name and follow its exact contract. Imports are reviewed before a key is entered locally. The owner chooses a provider, model, account limits and supported generation controls. Shared and per-Figure Actor/Director choices are independent. Catalogs are optional; manual model IDs work for configured compatible endpoints. No provider or model is selected by default.
+
+Keep implements Chat Completions, Responses, Anthropic Messages and Gemini generateContent. Public services use direct authenticated HTTPS, credentials are bound to their reviewed origin, and distinct reviewed routing rules apply to model routers. OpenRouter requests ask for zero retention, deny data collection, require parameters, restrict serving destinations to reviewed tags, and disable fallback. NanoGPT has its own reviewed host rule. Responses requests no stored conversation. Gemini uses inline turns and no explicit service cache resource. Direct Anthropic Messages can mark stable prompt boundaries; no protocol sends cache warming calls. Service receipts establish observed usage and routing; options or documentation alone cannot prove actual retention, cost or cache hits. Account slots are shared across model roles in one app process; the provider enforces its own limits across devices. Arbitrary parameters, unrelated request headers, unimplemented protocols and cross-device queues are not part of Keep's current configuration contract.
+
+Previous evidence, not universal conclusions
+
+In a recorded trial, a Figure recalled ticket 108 and a green felt clock detail, then invented having opened the clock the previous week although the request contained the established history. With a correction at the end of the current user input, three controlled runs produced 16–17 words each; moving that correction to the opening system message produced 84–141 words. The model was Qwen3 Next 80B Instruct on DeepInfra FP8. This is evidence about one setup, not a general rule for other endpoints. In a separate live trial with a diary and no memory rows, both devices recalled wintergreen from the eligible diary; other Figures and excluded branches received none.
+
+What to return
+
+Answer the user's question first. Identify source and scope for each consequential finding: a model card describes training, a provider contract describes supported requests, and a specific wire receipt establishes observed behavior on that turn. Distinguish requirements from recommendations and supported behavior from a proposal. If evidence permits multiple explanations, identify the smallest observation that would discriminate them. For an engineering handoff, name the behavior worth preserving or changing and the concrete acceptance evidence. For a requested file, return the complete artifact, not a fragment.
