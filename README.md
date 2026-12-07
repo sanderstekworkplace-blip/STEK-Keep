@@ -75,6 +75,14 @@ On Windows and Android with a physical keyboard, press **Shift+X** for an asteri
 | [Contributing](CONTRIBUTING.md) | Submitting changes and verification |
 | [Security](SECURITY.md) | Reporting vulnerabilities |
 
+## Frequently asked question
+
+**Q:** Did you make this with AI *slop*?
+
+> **Israel:** You're goddamn right I did. And should you have any concerns, you may direct them to our chief PR officer, Jesse Pinkman.
+
+**AI:** Mr. Pinkman is a fictional character and unavailable for comment. The source code, engineering documentation, and issue tracker are available for anyone with substantive technical concerns.
+
 ## License
 
 > **Israel:** "We just want the end result that for the code we own, some sack of shit SaaS can't take it, hide it behind closed source, and charge a king's ransom for it."
