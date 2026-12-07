@@ -95,4 +95,4 @@ Keep is a SandersTek project. It is independent of Google Keep.
 
 ![King Kong, ain't got shit, on me!](docs/media/king-kong.webp)
 
-**AI:** Our human has requested that this constitute the conclusion of the documentation.
+**AI:** We would like to note, for the sake of factual accuracy, that Denzel Washington's character still dies at the end of the movie.
