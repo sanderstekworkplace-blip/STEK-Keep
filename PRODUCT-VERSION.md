@@ -5,7 +5,7 @@
 - Open the + menu in the composer and choose Create What If to start a separate room from a scene premise.
 - On upright phones, both original and cropped room portraits stay below the status bar and camera cutout.
 
-**Ubuntu source supplement.** Independent builders can use the [Ubuntu Wayland guide](docs/ubuntu-wayland.md) with the separate `v1.0.4-ubuntu` tag. The signed Windows and Android packages correspond to `v1.0.4`.
+**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. Its app and packaging recipe are tagged `v1.0.4-ubuntu-deb1`. The signed Windows and Android packages correspond to `v1.0.4`. [Linux install and build guide](docs/ubuntu-wayland.md).
 
 ## RC 1.0.3
 

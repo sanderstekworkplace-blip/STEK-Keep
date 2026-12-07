@@ -12,7 +12,7 @@ SandersTek is one human, Israel Sanders, and a collection of AI workers. Israel 
 
 Keep lives on your devices. SandersTek operates no Keep account service, inference gateway or remote control mechanism. You choose your model provider, including a compatible model server you run yourself. Your Figures, conversations and memories are stored in your local vault. Keep sends the selected context to your configured model whenever you request a reply or enable writing features. You pay your chosen provider directly for whatever usage it bills, and an optional Firebase project you control handles encrypted device sync.
 
-The supported release formats today are a signed Windows x64 ZIP and an Android ARM64 APK. Israel's list illustrates the range of possible distribution channels.
+SandersTek signs the Windows x64 ZIP and Android ARM64 APK. The Ubuntu amd64 Debian package comes with a SHA-256 checksum. Israel's list illustrates the range of possible distribution channels.
 
 Model providers and distribution services have their own access requirements, terms and capabilities. Keeping the application and your authored Figures portable gives you options when those change.
 
@@ -40,13 +40,15 @@ Keep currently has no mandatory location checks, geographic access gate, or remo
 
 ## Current version
 
-**RC 1.0.4 · Build 2066.** On a phone held upright, the room portrait stays below the status bar and camera cutout, including after you crop it. Each release tag identifies the source used to build its packages. [Download the signed Windows ZIP or Android APK and see installation instructions](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/tag/v1.0.4).
+**RC 1.0.4 · Build 2066.** On a phone held upright, the room portrait stays below the status bar and camera cutout, including after you crop it. [Downloads and installation instructions for Windows, Android and Ubuntu](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/tag/v1.0.4).
 
 ### Desktop Linux
 
-Want Keep on Ubuntu? We'll help you build the damn thing. That's the whole Linux support plan. You own the bundle, the packaging and the updates.
+- **Ubuntu.** We made the damn `.deb`. Install it on Ubuntu 24.04 x86-64 and open **Keep** from the app menu. [Download the Ubuntu package](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.4/Keep-RC-1.0.4-Ubuntu-amd64.deb).
+- **Fedora.** Take that same `.deb`, feed it to `alien`, and out comes an RPM. You get to see how it likes your Fedora install.
+- **Arch.** Here's the source. We considered saving you an afternoon, then remembered you masochists picked Arch on purpose.
 
-The RC 1.0.4 source build targets Ubuntu 24.04 x86-64 on Wayland. The guide has the exact Flutter SDK, packages, commands and a place to ask when a build breaks. [Build Keep for Ubuntu](docs/ubuntu-wayland.md).
+We'll help if the Ubuntu build breaks. Bring the first useful error. Fedora and Arch packaging belongs to whoever takes it on. [Install, convert or build RC 1.0.4](docs/ubuntu-wayland.md).
 
 ## What you can do
 
