@@ -40,14 +40,15 @@ Keep currently has no mandatory location checks, geographic access gate, or remo
 
 ## Current version
 
-**RC 1.0.3.** The Windows and Android applications share a Flutter codebase. Download the signed Windows ZIP and Android APK from the [releases page](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases). The source at each release tag corresponds to that release's binaries.
+**RC 1.0.4 · Build 2066.** On a phone held upright, the room portrait stays below the status bar and camera cutout, including after you crop it. Each release tag identifies the source used to build its packages. [Download the signed Windows ZIP or Android APK and see installation instructions](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/tag/v1.0.4).
 
 ## What you can do
 
 - Write as yourself or direct the scene. Keep supports asterisk-format roleplay and has a separate Director composer mode.
 - Create Figures with their own identity, voice, album, setting, lore, reply rules and relationship context.
 - Choose an Actor to write dialogue and an optional Director to reflect, maintain diaries and record memories.
-- Pin memories, revisit branches, regenerate replies, create independent What If rooms and attach pictures when your model supports them.
+- Choose **+ → Create What If** in the composer and enter a premise to open a separate room. You can return to the original conversation from **Figures**.
+- Pin memories, revisit branches, regenerate replies and attach pictures when your model supports them.
 - Inspect requests, responses, timing and local usage measurements.
 - Back up your vault with a password and pair your devices through a Firebase project you control.
 - Use on-device or optional cloud speech, customizable portraits and appearance.

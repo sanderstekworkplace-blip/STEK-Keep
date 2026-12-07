@@ -1,4 +1,4 @@
-Keep for web research — Alpha 3.4.1 (Windows x64 and Android arm64)
+Keep for web research — RC 1.0.4, build 2066 (Windows x64 and Android arm64)
 
 Attach this file to a fresh chat with the research question, a relevant source excerpt or a redacted Last Request receipt. It gives a researcher current product context without access to the repository or earlier conversations.
 
@@ -10,7 +10,7 @@ What happens on a turn
 
 Keep first commits the user turn and its attachments, even if no provider works yet. It assembles the Actor's authored instructions, eligible context and recent history, current input and any enabled direction/conditions. It encodes one request for the selected endpoint, streams the reply, and commits visible prose to its original conversation branch. Marked private appendices stay out of the reply. Wandering Thoughts use a separate, device-opted-in Actor request while the room is open. Last Request shows the actual request body, provider response, processed reply, retrieved sources, timing and usage. A fact might be absent from the request, present but ignored by the model, or present in the response but lost in processing or presentation. Distinguish those cases before recommending a change.
 
-The encrypted vault retains original messages through recollection. Older complete exchanges can be condensed for the model, not replaced in storage. Memory pins survive history erase; unpinned memories and transcript are deleted. What If starts an independent Figure room from a snapshot. The separately selected Director reflects at rest only on eligible pairs; automatic diary and learning start off and have independent consent and coverage. Existing eligible diary passages can reach the Actor even when automatic writing is off. A model's inference, source eligibility and the UI's portrayal are different responsibilities.
+The encrypted vault retains original messages through recollection. Older complete exchanges can be condensed for the model, not replaced in storage. Memory pins survive history erase; unpinned memories and transcript are deleted. Choose + → Create What If in the composer to start an independent Figure room from a snapshot and a scene premise. The separately selected Director reflects at rest only on eligible pairs; automatic diary and learning start off and have independent consent and coverage. Existing eligible diary passages can reach the Actor even when automatic writing is off. A model's inference, source eligibility and the UI's portrayal are different responsibilities.
 
 When the effective Actor model accepts images, the room offers an image picker. An image-only or text-and-image turn presents the picture in the context of the owner showing it to the Figure, using that Actor's selected provider; there is no separate image-analysis model.
 

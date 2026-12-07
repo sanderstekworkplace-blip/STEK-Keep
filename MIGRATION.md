@@ -1,6 +1,6 @@
 # Vault migration and format compatibility
 
-Current production baseline: RC 1.0.3, build 2065. Application release, live database schema, portable backup, editable card and hosted wire protocol have separate versions. See [product version](PRODUCT-VERSION.md) and [protection boundaries](PROTECTION-AUDIT.md).
+Application release, live database schema, portable backup, editable card and hosted wire protocol have separate versions. See [product version](PRODUCT-VERSION.md) and [protection boundaries](PROTECTION-AUDIT.md).
 
 ## What the current app reads and writes
 

@@ -38,6 +38,8 @@ flutter analyze --no-pub
 flutter test --no-pub
 ```
 
+The [CodeQL workflow](../.github/workflows/codeql.yml) traces the Windows x64 debug build for C/C++ and the Android ARM64 debug build for Java/Kotlin. It runs on pull requests to main, pushes to main and a weekly schedule. Use Flutter analysis and tests for the shared Dart application.
+
 ## Development kit
 
 Use the running debug app to verify actual behavior. From the repository root:

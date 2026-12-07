@@ -1,6 +1,6 @@
 # Keep architecture and disposition
 
-Current baseline: RC 1.0.3. The module table below gives entrypoints. Comments at the implementation point explain invariants and recorded regressions. This document answers cross-module questions; [protection](PROTECTION-AUDIT.md) owns data/disclosure policy, [migration](MIGRATION.md) owns format compatibility.
+The module table below gives entrypoints. Comments at the implementation point explain invariants and recorded regressions. This document answers cross-module questions; [protection](PROTECTION-AUDIT.md) owns data/disclosure policy, [migration](MIGRATION.md) owns format compatibility.
 
 ## Current architecture
 
