@@ -28,6 +28,16 @@ The age declaration is self-reported. Users configure their own model provider a
 
 Parents and guardians are responsible for supervising their children's access to devices, payment methods and model accounts.
 
+## Ethics and distribution policy
+
+> **Israel:** "My ethics begin and end about not deliberately lying about the code, and not purposefully making malware. That's it. I will geofence a state that wants me to put up baby gates or assume liability before I capitulate."
+
+**AI:** Our human distinguishes responsibility for the software itself from responsibility for how adults choose to use it. SandersTek's stated ethical commitments are to describe Keep honestly and not deliberately make malicious software. Keep is a tool for adults, not a promise of supervision, emotional wellbeing, or therapeutic outcomes.
+
+SandersTek would rather withdraw its official distribution from a jurisdiction, including California or New York, than accept requirements incompatible with the project's design or assume obligations it is unwilling to undertake. This is a distribution policy, not a claim of exemption from applicable law.
+
+Keep currently has no mandatory location checks, geographic access gate, or remote kill switch. No such machinery is being introduced by this policy. Official distribution restrictions, if necessary, would be considered separately from the operation of installed copies and independently distributed versions.
+
 ## Current version
 
 **RC 1.0.2.** The Windows and Android applications share a Flutter codebase. Download the signed Windows ZIP and Android APK from the [releases page](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases). The source at each release tag corresponds to that release's binaries.
