@@ -1,6 +1,6 @@
 # Keep protection boundaries
 
-The current production baseline is RC 1.0.2. This document describes Keep’s data protection boundaries.
+The current production baseline is RC 1.0.3. This document describes Keep’s data protection boundaries.
 
 ## Data projections
 

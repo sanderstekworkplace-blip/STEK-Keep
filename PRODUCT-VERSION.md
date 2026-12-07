@@ -1,6 +1,10 @@
-# Keep — RC 1.0.2
+# Keep — RC 1.0.3
 
 ## Changes
+
+- Unsay preserves your latest draft edits if withdrawing a message fails.
+
+## RC 1.0.2
 
 - Composer and provider actions now share the same anchored menu component.
 - Distribution includes the canonical AGPL license, first-party copyright and permissions, and third-party notices.

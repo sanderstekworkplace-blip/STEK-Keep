@@ -1183,9 +1183,6 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
   }
 
   Future<void> unsay(Figure f) async {
-    // The pending debounce captured older composer text and would overwrite
-    // the draft written below. This handler saves the composer text itself.
-    draftTimer?.cancel();
     final typed = draft.text;
     try {
       final withdrawn = await widget.vault.unsay(f.id, messages.last.id);
