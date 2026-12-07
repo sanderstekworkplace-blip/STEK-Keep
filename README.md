@@ -50,6 +50,22 @@ Keep currently has no mandatory location checks, geographic access gate, or remo
 
 **RC 1.0.4 · Build 2066.** On a phone held upright, the room portrait stays below the status bar and camera cutout, including after you crop it. [Downloads and installation instructions for Windows, Android and Ubuntu](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/tag/v1.0.4).
 
+### Windows
+
+Right-click **Start** and choose **Terminal** (**Windows PowerShell** on Windows 10). Paste this line and press Enter.
+
+```powershell
+irm https://github.com/sanderstekworkplace-blip/STEK-Keep/raw/main/Install-Windows.ps1 | iex
+```
+
+It downloads the current release, checks SandersTek’s signature and adds Keep to Start. Run it again to update. If your PC lacks Microsoft’s Visual C++ runtime, Windows asks once for permission to add it.
+
+Keep’s Windows build carries no signature from a certificate authority Microsoft trusts, so a PC with Smart App Control turned on won’t run it. The installer tells you before it downloads anything.
+
+### Android
+
+Download [Keep-RC-1.0.4-Android-arm64.apk](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.4/Keep-RC-1.0.4-Android-arm64.apk) on your phone and open it.
+
 ### Desktop Linux
 
 - **Ubuntu.** We made the damn `.deb`. Install it on Ubuntu 24.04 x86-64 and open **Keep** from the app menu. [Download the Ubuntu package](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.4/Keep-RC-1.0.4-Ubuntu-amd64.deb).

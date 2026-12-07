@@ -1,37 +1,179 @@
-param([Parameter(Mandatory)][string]$Zip)
-$ErrorActionPreference = 'Stop'
-$archive = Get-Item -LiteralPath $Zip
-$receipt = Get-Content -LiteralPath (Join-Path $archive.DirectoryName 'release-receipt.json') -Raw | ConvertFrom-Json
-if ($receipt.sourceRevision -cnotmatch '^[a-f0-9]{40}$' -or $receipt.version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid release identity.' }
-# Verify and extract the same byte array. Reopening the selected ZIP by path
-# after checking its signature would let its contents change between those
-# operations.
-$bytes = [IO.File]::ReadAllBytes($archive.FullName)
-$cms = [Security.Cryptography.Pkcs.SignedCms]::new([Security.Cryptography.Pkcs.ContentInfo]::new($bytes),$true)
-$cms.Decode([IO.File]::ReadAllBytes("$($archive.FullName).p7s"))
-$cms.CheckSignature($true)
-if ($cms.SignerInfos.Count -ne 1 -or $cms.SignerInfos[0].Certificate.Thumbprint -ne '8D76A544AD5D0B05E1F083FE02418F70DB0878B5') { throw 'Unexpected Windows publisher.' }
-$root = [IO.Path]::GetFullPath("$env:LOCALAPPDATA/Programs/SandersTek/Keep/packages")
-$dir = Join-Path $root "$($receipt.version)-$($receipt.sourceRevision.Substring(0,7))"
-# Stage on the installation volume. A failed extraction leaves the working shortcut intact.
-$stage = Join-Path $root ('.install-' + [guid]::NewGuid())
-New-Item -ItemType Directory -Path $stage -Force | Out-Null
-try {
-    $stream = [IO.MemoryStream]::new($bytes,$false)
-    try { [IO.Compression.ZipFile]::ExtractToDirectory($stream,$stage) } finally { $stream.Dispose() }
-    $exe = Get-Item -LiteralPath "$stage/Keep.exe"
-    if ($exe.VersionInfo.FileVersion -ne "$($receipt.version)+$($receipt.build)") { throw 'Signed application and receipt version differ.' }
-    if (Test-Path -LiteralPath $dir) {
-        foreach ($file in Get-ChildItem -LiteralPath $stage -File -Recurse) {
-            $installed = Join-Path $dir ([IO.Path]::GetRelativePath($stage,$file.FullName))
-            if ((Get-FileHash -LiteralPath $file.FullName).Hash -ne (Get-FileHash -LiteralPath $installed).Hash) { throw 'Installed package differs from the signed release.' }
-        }
-        if (@(Get-ChildItem -LiteralPath $stage -File -Recurse).Count -ne @(Get-ChildItem -LiteralPath $dir -File -Recurse).Count) { throw 'Unexpected files in installed package.' }
-    } else {
-        [IO.Directory]::Move($stage,$dir)
+# Installs or updates Keep for the current Windows user. It runs on the Windows PowerShell 5.1
+# that ships with Windows as well as PowerShell 7. Keep itself installs without administrator
+# rights. Windows asks for permission once if Microsoft's Visual C++ runtime has to be added.
+#
+# Latest release, from any PowerShell window:
+#   irm https://github.com/sanderstekworkplace-blip/STEK-Keep/raw/main/Install-Windows.ps1 | iex
+#
+# From downloaded files, with the ZIP, its .p7s signature and release-receipt.json in one folder:
+#   powershell -ExecutionPolicy Bypass -File .\Install-Windows.ps1 -Zip .\Keep-RC-1.0.4-Windows-x64.zip
+#
+# A named release, which is also how to go back to an earlier one:
+#   powershell -ExecutionPolicy Bypass -File .\Install-Windows.ps1 -Version 1.0.3
+param([string]$Zip, [string]$Version)
+# The inner block keeps these settings out of the caller's session when the text is piped to iex.
+& {
+    param([string]$Zip, [string]$Version)
+    $ErrorActionPreference = 'Stop'
+    Add-Type -AssemblyName System.Security, System.IO.Compression, System.IO.Compression.FileSystem
+    $publisher = '8D76A544AD5D0B05E1F083FE02418F70DB0878B5'
+    $releases = 'https://github.com/sanderstekworkplace-blip/STEK-Keep/releases'
+    if ($Zip -and $Version) { throw 'Give -Zip or -Version, not both.' }
+    if ($Version -and $Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Give the version as three numbers, such as 1.0.4.' }
+    # 1 is Smart App Control enforcing. Keep's executables carry no signature it accepts,
+    # so Windows would refuse to start them. Say so before downloading anything.
+    $policy = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -ErrorAction SilentlyContinue
+    if ($policy -and $policy.VerifiedAndReputablePolicyState -eq 1) {
+        throw "Smart App Control is on for this PC. It only starts apps signed through a certificate authority Microsoft trusts, and Keep's Windows build has no such signature, so Windows would block Keep. Nothing was installed. Keep runs here only with Smart App Control turned off, under Windows Security > App & browser control > Smart App Control settings."
     }
-    & "$PSScriptRoot/Register-Windows.ps1" -PackageDirectory $dir
-} finally {
-    if ((Test-Path -LiteralPath $stage) -and (Split-Path -Parent ([IO.Path]::GetFullPath($stage))) -eq $root) { Remove-Item -LiteralPath $stage -Recurse -Force }
-}
 
+    function Read-Receipt([string]$Text) {
+        $r = $Text | ConvertFrom-Json
+        if ($r.sourceRevision -cnotmatch '^[a-f0-9]{40}$' -or $r.version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid release identity.' }
+        $r
+    }
+    if ($Zip) {
+        $archive = Get-Item -LiteralPath $Zip
+        $receipt = Read-Receipt ([IO.File]::ReadAllText((Join-Path $archive.DirectoryName 'release-receipt.json')))
+        $bytes = [IO.File]::ReadAllBytes($archive.FullName)
+        $signature = [IO.File]::ReadAllBytes("$($archive.FullName).p7s")
+    } else {
+        # Windows PowerShell 5.1 can still default to TLS 1.0 and 1.1, which GitHub refuses.
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $web = New-Object Net.WebClient
+        try {
+            $from = if ($Version) { "$releases/download/v$Version" } else { "$releases/latest/download" }
+            try { $text = $web.DownloadString("$from/release-receipt.json") } catch { throw "Could not read $from/release-receipt.json. $($_.Exception.InnerException.Message)" }
+            $receipt = Read-Receipt $text
+            if ($Version -and $receipt.version -ne $Version) { throw "Release v$Version describes version $($receipt.version)." }
+            # Fetch the ZIP and its signature by tag. A release published between
+            # the requests cannot mix two versions.
+            $from = "$releases/download/v$($receipt.version)"
+            $file = @($receipt.files | Where-Object { $_.file -cmatch '^Keep-(Alpha|RC)-\d+\.\d+\.\d+-Windows-x64\.zip$' })
+            if ($file.Count -ne 1) { throw 'The release receipt names no single Windows ZIP.' }
+            Write-Host "Downloading Keep $($receipt.stage) $($receipt.version), $([math]::Round($file[0].bytes / 1MB)) MB"
+            $bytes = $web.DownloadData("$from/$($file[0].file)")
+            $signature = $web.DownloadData("$from/$($file[0].file).p7s")
+        } finally { $web.Dispose() }
+    }
+
+    # Verify and extract the same byte array. Reopening the ZIP by path after
+    # checking its signature would let its contents change between those operations.
+    $cms = New-Object Security.Cryptography.Pkcs.SignedCms (New-Object Security.Cryptography.Pkcs.ContentInfo (, $bytes)), $true
+    $cms.Decode($signature)
+    try { $cms.CheckSignature($true) } catch { throw "The ZIP does not match its publisher signature. Nothing was installed. ($($_.Exception.InnerException.Message))" }
+    if ($cms.SignerInfos.Count -ne 1 -or $cms.SignerInfos[0].Certificate.Thumbprint -ne $publisher) { throw 'Unexpected Windows publisher.' }
+
+    $packages = [IO.Path]::GetFullPath("$env:LOCALAPPDATA/Programs/SandersTek/Keep/packages")
+    $root = Split-Path -Parent $packages
+    $dir = Join-Path $packages "$($receipt.version)-$($receipt.sourceRevision.Substring(0,7))"
+    # Stage on the installation volume. A failed extraction leaves the working shortcut intact.
+    $stage = Join-Path $packages ('.install-' + [guid]::NewGuid())
+    $temp = Join-Path $root ('.register-' + [guid]::NewGuid())
+    New-Item -ItemType Directory -Path $stage -Force | Out-Null
+    try {
+        $stream = New-Object IO.MemoryStream (, $bytes)
+        $unzip = New-Object IO.Compression.ZipArchive $stream, ([IO.Compression.ZipArchiveMode]::Read)
+        try {
+            foreach ($entry in $unzip.Entries) {
+                $target = [IO.Path]::GetFullPath((Join-Path $stage $entry.FullName))
+                if (!$target.StartsWith($stage + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'The ZIP names a file outside the package.' }
+                if ($entry.FullName -match '[\\/]$') { continue }
+                New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
+                [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target, $false)
+            }
+        } finally { $unzip.Dispose(); $stream.Dispose() }
+        $built = (Get-Item -LiteralPath (Join-Path $stage 'Keep.exe')).VersionInfo.FileVersion
+        if ($built -ne "$($receipt.version)+$($receipt.build)") { throw 'Signed application and receipt version differ.' }
+        if (Test-Path -LiteralPath $dir) {
+            $staged = @(Get-ChildItem -LiteralPath $stage -File -Recurse)
+            foreach ($item in $staged) {
+                $installed = Join-Path $dir $item.FullName.Substring($stage.Length + 1)
+                if (!(Test-Path -LiteralPath $installed) -or (Get-FileHash -LiteralPath $item.FullName).Hash -ne (Get-FileHash -LiteralPath $installed).Hash) { throw 'Installed package differs from the signed release.' }
+            }
+            if ($staged.Count -ne @(Get-ChildItem -LiteralPath $dir -File -Recurse).Count) { throw 'Unexpected files in installed package.' }
+        } else {
+            [IO.Directory]::Move($stage, $dir)
+        }
+
+        # Keep needs Microsoft's Visual C++ runtime, which Windows does not include. A release
+        # that carries the three files beside Keep.exe needs nothing more. Otherwise they must
+        # be in the system folder, where Microsoft's own installer puts them.
+        $system = Join-Path $env:WINDIR 'Sysnative'
+        if (!(Test-Path -LiteralPath $system)) { $system = Join-Path $env:WINDIR 'System32' }
+        $absent = @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll' | Where-Object {
+            !(Test-Path -LiteralPath (Join-Path $dir $_)) -and !(Test-Path -LiteralPath (Join-Path $system $_)) })
+        if ($absent) {
+            Write-Host "This PC lacks Microsoft's Visual C++ runtime, which Keep needs. Windows will ask permission to install it."
+            $setup = Join-Path ([IO.Path]::GetTempPath()) ("vc_redist.x64-" + [guid]::NewGuid() + '.exe')
+            try {
+                [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+                $web = New-Object Net.WebClient
+                try { $web.DownloadFile('https://aka.ms/vc14/vc_redist.x64.exe', $setup) } finally { $web.Dispose() }
+                $signed = Get-AuthenticodeSignature -LiteralPath $setup
+                if ($signed.Status -ne 'Valid' -or $signed.SignerCertificate.Subject -notmatch '^CN=Microsoft Corporation, ') { throw "The Visual C++ runtime download is not signed by Microsoft." }
+                $run = Start-Process -FilePath $setup -ArgumentList '/install', '/quiet', '/norestart' -Wait -PassThru
+                # 3010 asks for a restart later. 1638 means a newer runtime is already present.
+                if (0, 3010, 1638 -notcontains $run.ExitCode) { throw "Microsoft's Visual C++ runtime was not installed (setup exit $($run.ExitCode)). Keep cannot start without it. Run this installer again to retry." }
+            } finally {
+                if (Test-Path -LiteralPath $setup) { Remove-Item -LiteralPath $setup -Force }
+            }
+        }
+
+        # Start, Startup and taskbar shortcuts open a launcher beside the packages. The
+        # launcher follows active.lnk, so an upgrade only has to repoint that one file.
+        $exe = Join-Path $dir 'Keep.exe'
+        $shell = New-Object -ComObject WScript.Shell
+        $launcher = Join-Path $root 'Keep.exe'
+        $bundled = Join-Path $dir 'KeepLauncher.exe'
+        $start = Join-Path ([Environment]::GetFolderPath('Programs')) 'Keep.lnk'
+        $startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Keep.lnk'
+        $taskbar = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'Microsoft/Internet Explorer/Quick Launch/User Pinned/TaskBar'
+        function Write-ApplicationLink([string]$Path) {
+            $link = $shell.CreateShortcut($Path)
+            $link.TargetPath = $exe
+            $link.WorkingDirectory = $dir
+            $link.IconLocation = "$exe,0"
+            $link.Save()
+        }
+        function Move-Over([string]$From, [string]$To) {
+            if (Test-Path -LiteralPath $To) { [IO.File]::Replace($From, $To, [NullString]::Value) } else { [IO.File]::Move($From, $To) }
+        }
+        function Test-PackagedTarget([string]$Target) {
+            if (!$Target -or [IO.Path]::GetFileName($Target) -ine 'Keep.exe') { return $false }
+            $parent = [IO.Path]::GetDirectoryName($Target)
+            return $parent -and [IO.Path]::GetDirectoryName($parent) -ieq $packages
+        }
+        if (!(Test-Path -LiteralPath $bundled) -and !(Test-Path -LiteralPath $launcher)) {
+            # Releases from before the launcher get a direct Start shortcut.
+            Write-ApplicationLink $start
+        } else {
+            if ((Test-Path -LiteralPath $bundled) -and
+                (!(Test-Path -LiteralPath $launcher) -or (Get-FileHash -LiteralPath $bundled).Hash -ne (Get-FileHash -LiteralPath $launcher).Hash)) {
+                [IO.File]::Copy($bundled, "$temp.exe")
+                Move-Over "$temp.exe" $launcher
+            }
+            Write-ApplicationLink "$temp.lnk"
+            Move-Over "$temp.lnk" (Join-Path $root 'active.lnk')
+
+            $links = @($start)
+            $candidates = @(Get-Item -LiteralPath $startup -ErrorAction SilentlyContinue)
+            if (Test-Path -LiteralPath $taskbar) { $candidates += @(Get-ChildItem -LiteralPath $taskbar -Filter '*.lnk' -File) }
+            foreach ($item in $candidates) {
+                try { $target = $shell.CreateShortcut($item.FullName).TargetPath } catch { continue }
+                if (Test-PackagedTarget $target) { $links += $item.FullName }
+            }
+            foreach ($path in $links) {
+                if ((Test-Path -LiteralPath $path) -and $shell.CreateShortcut($path).TargetPath -ieq $launcher) { continue }
+                & $launcher --register-link $path $launcher | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw "Could not update Keep shortcut '$path' (exit $LASTEXITCODE)." }
+            }
+        }
+        Write-Host "Keep $($receipt.stage) $($receipt.version) build $($receipt.build) is installed. Open Keep from Start."
+    } finally {
+        if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+        foreach ($leftover in "$temp.exe", "$temp.lnk") {
+            if (Test-Path -LiteralPath $leftover) { Remove-Item -LiteralPath $leftover }
+        }
+    }
+} $Zip $Version

@@ -58,7 +58,7 @@ Choose Android to operate an attached Android debug installation. Inspect again 
 
 ## Release packaging
 
-The [official release script](../Release.ps1) builds both targets and produces a signed Windows ZIP, detached CMS signature, public certificate, signed APK and hash receipt. It requires SandersTek's publisher credentials. The corresponding [Windows installer](../Install-Windows.ps1) verifies the official publisher signature.
+The [official release script](../Release.ps1) builds both targets and produces a signed Windows ZIP, detached CMS signature, public certificate, signed APK and hash receipt. It requires SandersTek's publisher credentials. The corresponding [Windows installer](../Install-Windows.ps1) verifies the official publisher signature. The README’s one-line install runs that file from `main`, and it fetches the ZIP, signature and receipt from the release. Attach a copy to each release for people who install from downloaded files.
 
 Independent builders can use flutter build windows --release and build the Android application with their own signing credentials. KEEP_UNSIGNED_RELEASE=1 permits an unsigned Android release build for independent testing/signing. Independently signing an Android APK will not upgrade a package signed by SandersTek. Do not replace an existing installation unless you have a verified portable backup and compatible signing identity.
 
