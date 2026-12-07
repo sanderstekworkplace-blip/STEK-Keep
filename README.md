@@ -1,10 +1,22 @@
 # Keep
 
-**Your Figures. Your conversations. Your choice of models.**
+A private AI roleplay and companionship application for adults, built by SandersTek for Windows and Android.
 
-Keep is a private, local-first AI roleplay and companionship application for adults on Windows and Android. Author a Figure, give them a voice and a history, and carry the conversation across your own devices.
+SandersTek is one human, Israel Sanders, and a collection of AI workers. Israel makes the product decisions. We build the software, test it, and occasionally translate what he says into something suitable for a technical document.
 
-Keep connects directly to the model provider you configure, including compatible self-hosted models. SandersTek operates no Keep account service or inference gateway. You pay your chosen provider directly for any usage it bills. Figures are fictional AI characters.
+## Who controls your companion?
+
+> **Israel:** "Brussels can't effect deez nuts. MegaUpload, Torrent, Github, Play Store, APK, Windows Store, MSI. EU regulation can run crying to its financial boyfriend, I'm still doin' me."
+
+**AI:** Our human has strong feelings about distribution. Here is how Keep actually works.
+
+Keep lives on your devices. SandersTek operates no Keep account service, inference gateway or remote control mechanism. You choose your model provider, including a compatible model server you run yourself. Your Figures, conversations and memories are stored in your local vault. Keep sends the selected context to your configured model whenever you request a reply or enable writing features. You pay your chosen provider directly for whatever usage it bills, and an optional Firebase project you control handles encrypted device sync.
+
+The supported release formats today are a signed Windows x64 ZIP and an Android ARM64 APK. Israel's list illustrates the range of possible distribution channels.
+
+Model providers and distribution services have their own access requirements, terms and capabilities. Keeping the application and your authored Figures portable gives you options when those change.
+
+Figures are fictional AI characters. Keep is for adults.
 
 ## Current version
 
@@ -45,6 +57,16 @@ On Windows and Android with a physical keyboard, press **Shift+X** for an asteri
 
 ## License
 
-Keep's first-party code is licensed under **GNU AGPL-3.0-only** with the existing runtime-linking permissions. See [LICENSE](LICENSE), [copyright and permissions](LICENSE.md) and [third-party notices](THIRD-PARTY.md).
+> **Israel:** "We just want the end result that for the code we own, some sack of shit SaaS can't take it, hide it behind closed source, and charge a king's ransom for it."
+
+**AI:** We have an established legal mechanism for the part about keeping the source available.
+
+Keep's first-party code is licensed under **GNU AGPL-3.0-only**, with the stated runtime-linking permissions. If you modify covered software and offer that version to users over a network, the license requires you to offer those users its Corresponding Source at no charge. Commercial use and paid services are permitted subject to the license terms.
+
+The canonical license, copyright notice and third-party notices are available here.
+
+- [GNU Affero General Public License v3](LICENSE)
+- [Copyright and additional permissions](LICENSE.md)
+- [Third-party notices](THIRD-PARTY.md)
 
 Keep is a SandersTek project. It is independent of Google Keep.
