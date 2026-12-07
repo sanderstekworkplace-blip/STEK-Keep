@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:keep/appearance.dart';
+import 'package:keep/studio.dart';
 import 'package:keep/vault.dart';
 import 'package:keep/backup.dart';
 import 'package:keep/request_stats.dart';
@@ -909,6 +912,89 @@ void main() {
         ]),
         isNull,
       );
+    });
+
+    testWidgets('a failed withdrawal preserves a pending draft on reopen', (
+      tester,
+    ) async {
+      // Let SQLite's worker answer and deliver its callbacks to the widget
+      // without advancing the fake clock past the composer's draft debounce.
+      Future<void> pumpUntil(bool Function() ready, String description) async {
+        final elapsed = Stopwatch()..start();
+        while (!ready()) {
+          if (elapsed.elapsed > const Duration(seconds: 5)) {
+            fail('Timed out waiting for $description');
+          }
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump();
+        }
+      }
+
+      Future<T> drain<T>(Future<T> operation, String description) async {
+        var done = false;
+        final result = operation.whenComplete(() => done = true);
+        await pumpUntil(() => done, description);
+        return result;
+      }
+
+      final vault = (await tester.runAsync(Vault.open))!;
+      const message = 'Withdraw me.';
+      const edit = 'Fresh wording for the next turn.';
+      const selectDraft = "SELECT body FROM drafts WHERE figure='f1'";
+      final unsay = find.byTooltip('Unsay');
+      final composer = find.byType(TextField);
+      Widget room() => MaterialApp(
+        theme: keepTheme(KeepPalette.keep),
+        home: KeepStudio(vault, (_, _) async {}, (_) {}),
+      );
+
+      try {
+        await tester.runAsync(() async {
+          await insertFigure(vault, 'f1', 'Nell');
+          await vault.append('f1', null, null, 'user', message);
+          await vault.db.execute(
+            'CREATE TRIGGER refuse_unsay BEFORE DELETE ON messages '
+            "BEGIN SELECT RAISE(ABORT, 'injected withdrawal failure'); END",
+          );
+        });
+        await tester.pumpWidget(room());
+        await pumpUntil(() => unsay.evaluate().isNotEmpty, 'the initial room');
+        await tester.enterText(composer, edit);
+        expect(
+          await tester.runAsync(() => vault.db.getOptional(selectDraft)),
+          isNull,
+          reason: 'The draft must still be pending when Unsay is pressed.',
+        );
+        await tester.tap(unsay);
+        await pumpUntil(
+          () => find
+              .textContaining('injected withdrawal failure')
+              .evaluate()
+              .isNotEmpty,
+          'the withdrawal error',
+        );
+        expect(tester.widget<TextField>(composer).controller!.text, edit);
+
+        await tester.pumpWidget(const SizedBox());
+        // Read through the writer so this check follows the outgoing room's
+        // queued save, even when a concurrent reader could still see old data.
+        final stored = await drain(
+          vault.db.writeTransaction((tx) => tx.getOptional(selectDraft)),
+          'the outgoing draft write',
+        );
+        expect(stored?['body'], edit);
+        await tester.pumpWidget(room());
+        await pumpUntil(() => unsay.evaluate().isNotEmpty, 'the reopened room');
+        expect(find.textContaining(message), findsWidgets);
+        expect(tester.widget<TextField>(composer).controller!.text, edit);
+      } finally {
+        await tester.pumpWidget(const SizedBox());
+        // Closing the database drains the room's query subscriptions. Keep
+        // pumping until they finish, before the widget test's clock stops.
+        await drain(vault.close(), 'the vault to close');
+      }
     });
   });
 }

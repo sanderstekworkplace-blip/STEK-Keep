@@ -40,6 +40,8 @@ flutter analyze --no-pub
 flutter test --no-pub
 ```
 
+To check Unsay after a composer or vault change, run `flutter test --no-pub test/vault_test.dart --plain-name unsay`. This exercises a successful withdrawal and a rejected one. In the latter case, closing and reopening the Figure must preserve both the original message and the edit that was waiting to be saved.
+
 The [CodeQL workflow](../.github/workflows/codeql.yml) traces the Windows x64 debug build for C/C++ and the Android ARM64 debug build for Java/Kotlin. It runs on pull requests to main, pushes to main and a weekly schedule. Use Flutter analysis and tests for the shared Dart application.
 
 ## Development kit
