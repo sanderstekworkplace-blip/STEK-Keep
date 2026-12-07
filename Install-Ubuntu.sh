@@ -59,9 +59,15 @@ main() {
         exit 1
     fi
 
+    # Keep's libraries come from Ubuntu's archive. Package lists that have not
+    # been refreshed name versions the archive no longer holds, and the install
+    # then stops on 404. A list that will not refresh is left to the install
+    # step, which names what it could not fetch.
     if [ "$(id -u)" -eq 0 ]; then
+        apt-get update -q </dev/null || true
         apt-get install -y "$work/$deb" </dev/null
     else
+        sudo apt-get update -q </dev/null || true
         sudo apt-get install -y "$work/$deb" </dev/null
     fi
     echo "Keep $stage $version is installed. Open Keep from your app menu."
