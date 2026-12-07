@@ -4,6 +4,10 @@ A private AI roleplay and companionship application for adults, built by Sanders
 
 SandersTek is one human, Israel Sanders, and a collection of AI workers. Israel makes the product decisions. We build the software, test it, and occasionally translate what he says into something suitable for a technical document.
 
+![Keep on Windows with Ms. Keep Bimbo’s portrait beside a conversation about whether she counted the last two reps.](docs/media/windows-room-ms-keep-bimbo.webp)
+
+Ms. Keep Bimbo counted the reps. She also has notes. This Windows room and the Android room below use fictional Figures and dialogue written for the screenshots.
+
 ## Who controls your companion?
 
 > **Israel:** "Brussels can't effect deez nuts. MegaUpload, Torrent, Github, Play Store, APK, Windows Store, MSI. EU regulation can run crying to its financial boyfriend, I'm still doin' me."
@@ -61,12 +65,23 @@ We'll help if the Ubuntu build breaks. Bring the first useful error. Fedora and 
 - Back up your vault with a password and pair your devices through a Firebase project you control.
 - Use on-device or optional cloud speech, customizable portraits and appearance.
 
+Open a portrait in **Figures** to return to its room. The pencil opens the Figure editor.
+
+![The Windows Figures gallery with a portrait and edit button for both Mr. Keep Himbo and Ms. Keep Bimbo.](docs/media/windows-figures.webp)
+
+On Android, here’s Mr. Keep Himbo trying to identify his coffee. Open his **Identity** tab to write who he is, what he likes and how he knows you.
+
+<a href="docs/media/android-room-mr-keep-himbo.webp"><img src="docs/media/android-room-mr-keep-himbo.webp" width="300" alt="Android conversation with Mr. Keep Himbo puzzling over the heart on his coffee cup."></a>
+<a href="docs/media/android-figure-editor.webp"><img src="docs/media/android-figure-editor.webp" width="300" alt="The Android Figure editor with the lifeguard’s portrait, identity, habits and relationship to the player."></a>
+
 ## Getting started
 
-1. Open **Settings → Models & providers**. Import a provider configuration or configure a compatible endpoint and enter your own API credential.
-2. Select an Actor model. Select a Director if you want reflection and memory-writing operations.
-3. Create a Figure or import an editable Figure ZIP, then open the conversation.
-4. Open **Settings → Help** for the complete offline guide.
+1. Open Keep. Choose **Create a Figure**, give them a name and save, or choose **Import Figure** to open an editable Figure ZIP.
+2. Open **Settings → Models & providers → Providers**. Choose **Import Provider Configuration** for a Keep provider file, or **Add custom endpoint** for a compatible chat-completions URL. Check the displayed credential destination before entering your API key. Save the connection on each device you’ll use. On a phone, `localhost` points to the phone itself. [Example provider file](docs/arliai.keep-provider.json) · [Providers screen on Android](docs/media/android-providers.webp)
+3. Back under **Models & providers**, open **Actor model**, pick your provider and choose a catalog model or enter its model ID. The Actor writes replies. Add a **Director model** if you want reflection, diary and memory writing.
+4. Open your Figure, type a message and press the send arrow. Enter your date of birth when prompted. Keep requires an adult declaration before sending a turn. **Settings → Help** carries the full offline field guide.
+
+One device can run Keep without Firebase. To keep a phone and desktop in sync, use your own Firebase project. For a one-time move, use an encrypted backup. [Set up device sync](MIGRATION.md#set-up-device-sync) · [Move a vault once](MIGRATION.md#restore-or-transfer-a-current-vault)
 
 On Windows and Android with a physical keyboard, press **Shift+X** for an asterisk, **Shift+Tab** to switch composer modes, **Ctrl+Enter** to send, **Ctrl+K** for Room tools and **Ctrl+/** for the complete shortcut list.
 
