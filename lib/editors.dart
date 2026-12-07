@@ -812,11 +812,13 @@ class _ModelEditorState extends State<ModelEditor>
       fieldRevision++;
       problem = null;
     });
-    final choices = await recommendations(
+    // Suggest only what the account can send with its permissive hosts.
+    final chosen = account!;
+    final choices = (await recommendations(
       widget.vault,
-      account!.config.id,
+      chosen.config.id,
       widget.director,
-    ).first;
+    ).first).where(chosen.offers).toList();
     if (mounted &&
         identical(next, draft) &&
         next.model.isEmpty &&
@@ -946,7 +948,7 @@ class _ModelEditorState extends State<ModelEditor>
               selectProvider,
               expanded: true,
               display: (v) =>
-                  accounts.firstWhere((p) => p.config.ref == v).config.name,
+                  accounts.firstWhere((p) => p.config.ref == v).label,
             ),
           ),
         actionRow(

@@ -5,6 +5,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'providers.dart';
+import 'router_offers.dart';
 import 'vault.dart';
 import 'appearance.dart';
 import 'keep_menu.dart';
@@ -160,7 +161,13 @@ class _ProvidersState extends State<ProvidersDialog>
                         'Editing provider',
                         () => edit(a.config, existing: a),
                       ),
-                      detail: a.config.endpoint.host,
+                      detail: [
+                        a.config.endpoint.host,
+                        if (a.permissiveHosts case final only?)
+                          'permissive hosts: ${only.join(', ')}'
+                        else if (a.permissive)
+                          'permissive',
+                      ].join(' · '),
                       trailing: KeepMenu(
                         key: ValueKey(a.config.id),
                         tooltip: MaterialLocalizations.of(
@@ -240,6 +247,9 @@ class _ProviderEditorState extends State<_ProviderEditor>
   };
   int planRevision = 0;
   bool bearer = true;
+  // The owner's own knowledge, saved with the account. Keep does not detect it.
+  late bool permissive = widget.previous?.permissive ?? false;
+  late final hosts = {...?widget.previous?.hosts};
 
   Widget field(
     String label,
@@ -355,9 +365,25 @@ class _ProviderEditorState extends State<_ProviderEditor>
         'Enter a valid API credential for the displayed destination.',
       );
     }
+    // A router's switch means nothing without hosts, and a new connection has
+    // not shown its host list yet.
+    if (p.router && permissive && hosts.isEmpty) {
+      throw FormatException(
+        config == null
+            ? 'Save this connection with Permissive off, then open it to choose its permissive hosts.'
+            : 'Choose at least one permissive host, or turn the switch off.',
+      );
+    }
     await ProviderAccount.store(
       p.id,
-      ProviderAccount(p, key, limit('context'), limit('parallel')),
+      ProviderAccount(
+        p,
+        key,
+        limit('context'),
+        limit('parallel'),
+        permissive: permissive,
+        hosts: p.router ? (hosts.toList()..sort()) : const [],
+      ),
     );
     return true;
   });
@@ -433,6 +459,46 @@ class _ProviderEditorState extends State<_ProviderEditor>
           ('Concurrent requests', 'parallel'),
         ])
           field(label, c, numeric: true, hint: 'Unknown'),
+        if (p != null && p.router) ...[
+          identifiedControl(
+            'keep.provider.permissive',
+            switchRow(
+              'Permissive hosts only',
+              permissive,
+              (v) => setState(() => permissive = v),
+              detail:
+                  'Send requests only to the hosts you choose and list only the models they serve.',
+            ),
+          ),
+          if (permissive)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final host in reviewedRouterCompanies)
+                  identifiedControl(
+                    'keep.provider.host.$host',
+                    FilterChip(
+                      label: Text(host),
+                      selected: hosts.contains(host),
+                      onSelected: (on) => setState(
+                        () => on ? hosts.add(host) : hosts.remove(host),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+        ] else
+          identifiedControl(
+            'keep.provider.permissive',
+            switchRow(
+              'Permissive',
+              permissive,
+              (v) => setState(() => permissive = v),
+              detail:
+                  'Your own note that this provider writes adult fiction without refusing. Keep shows it where you choose a model.',
+            ),
+          ),
         if (p != null)
           ExpansionTile(
             title: const Text('Research and configuration'),
@@ -529,8 +595,11 @@ class _PickerState extends State<ModelPicker> {
     widget.director,
   );
 
-  Future<_Catalog> loadCatalog({bool refresh = false}) async =>
-      _Catalog(await widget.account.models(refresh: refresh));
+  // An account limited to permissive hosts lists only what those hosts serve.
+  Future<_Catalog> loadCatalog({bool refresh = false}) async => _Catalog([
+    for (final m in await widget.account.models(refresh: refresh))
+      if (widget.account.offers(m.id)) m,
+  ]);
 
   String get listName => widget.director ? 'Studious Several' : 'Fabulous Five';
   Future<void> editList(List<String> selections) async {

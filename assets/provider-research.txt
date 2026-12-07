@@ -25,7 +25,7 @@ reasoning  object with field "reasoning_effort" or "reasoning.effort" for Chat C
 plans      array of up to 20 objects with required name and optional positive integer context (combined tokens), parallel (per-account simultaneous requests), and optional priority string. Owner chooses the tier or supplies manual limits.
 billing    "subscription", "metered" or "unknown". Keep reports actual wire usage; it does not estimate a metered cost from a monthly fee.
 cache      "ephemeral" for explicit direct Anthropic Messages breakpoints, otherwise "automatic", "unsupported" or "unknown". Use automatic only for documented upstream prompt caching. Keep preserves the stable prefix and displays provider-reported usage. No warming requests.
-routerHosts optional OpenRouter object mapping exact model IDs to arrays of reviewed standard-tier serving tags. Overrides may narrow the built-in offers. A new serving host needs a reviewed update to Keep’s offer data. Keep requests zero retention, denies data collection, disables fallback and binds the session locally. NanoGPT permits z-ai/glm-5.3 through deepinfra only.
+routerHosts optional OpenRouter object mapping exact model IDs to arrays of reviewed standard-tier serving tags. Overrides may narrow the built-in offers. A new serving host needs a reviewed update to Keep’s offer data. Which hosts are permissive is not part of this file: the owner sets that on the connection in Keep. Keep requests zero retention, denies data collection, disables fallback and binds the session locally. NanoGPT permits z-ai/glm-5.3 through deepinfra only.
 notes      short plain text covering documented restrictions or unknowns that matter to the owner.
 
 Catalog object

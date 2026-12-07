@@ -55,6 +55,24 @@ void main() {
       );
     },
   );
+  test('a Figure is shown its reply form; a What If keeps its rules', () {
+    final figure = figureIdentity(Figure.fromRow({'name': 'Nell'}));
+    expect(figure, contains('Your replies look like this'));
+    expect(figure, contains('*I set my coffee down and look at you.*'));
+    expect(figure, isNot(contains('Reply format')));
+    final scene = figureIdentity(
+      Figure.fromRow({'name': 'Nell', 'scenarioTitle': 'At the station'}),
+    );
+    expect(scene, contains('Reply format\nWrite spoken dialogue as plain text.'));
+    expect(scene, isNot(contains('Your replies look like this')));
+    // Reflection and wandering thoughts carry neither.
+    final director = figureIdentity(
+      Figure.fromRow({'name': 'Nell'}),
+      actor: false,
+    );
+    expect(director, isNot(contains('Your replies look like this')));
+    expect(director, isNot(contains('Reply format')));
+  });
   group('utf8Length matches utf8.encode', () {
     test('ASCII, BMP, supplementary and mixed text', () {
       const samples = [

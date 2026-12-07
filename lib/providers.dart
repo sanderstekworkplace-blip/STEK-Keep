@@ -72,6 +72,11 @@ class ProviderConfig {
   String get name => json['name'];
   Uri get endpoint => Uri.parse(json['endpoint']);
   bool get needsCredential => json['auth'] != 'none';
+  bool get router => isRouterHost(endpoint);
+  // The serving tags a router model may use: this configuration's own
+  // narrowing if it has one, otherwise the reviewed offers.
+  List? routedHosts(String model) =>
+      json['routerHosts']?[model] as List? ?? reviewedRouterOffers[model];
   late final protocol =
       ProviderProtocol.values
           .where((p) => p.wireName == json['protocol'])
@@ -315,6 +320,7 @@ Map<String, Object?> modelEnvelope(
   TurnFile? image, {
   int? sourceBoundary,
   String? session,
+  List<String>? permissiveHosts,
 }) {
   // A router endpoint can change its serving company while the URL stays
   // identical. Bind the request to the model's reviewed hosts and reject a
@@ -332,7 +338,7 @@ Map<String, Object?> modelEnvelope(
   }
   if (isRouterHost(config.endpoint)) {
     final reviewed = reviewedRouterOffers[model];
-    final hosts = config.json['routerHosts']?[model] as List? ?? reviewed;
+    final hosts = config.routedHosts(model);
     if (reviewed == null ||
         hosts == null ||
         hosts.isEmpty ||
@@ -342,10 +348,24 @@ Map<String, Object?> modelEnvelope(
         'This model has no matching reviewed standard-tier OpenRouter offer. Check the model and exact serving tags.',
       );
     }
+    // The owner's permissive hosts narrow the reviewed tags. They are never a
+    // reason to send to a tag that was not reviewed, and a model none of them
+    // serves is refused here, before anything is sent.
+    final allowed = permissiveHosts == null
+        ? hosts
+        : [
+            for (final h in hosts)
+              if (permissiveHosts.contains(routerCompany(h))) h,
+          ];
+    if (allowed.isEmpty) {
+      throw StateError(
+        'None of your permissive hosts serves this model under a reviewed offer. Choose another model, or change the hosts in Providers.',
+      );
+    }
     options = {
       ...options,
       'provider': {
-        'only': hosts,
+        'only': allowed,
         'allow_fallbacks': false,
         'require_parameters': true,
         'zdr': true,
@@ -403,7 +423,43 @@ class ProviderAccount {
   final ProviderConfig config;
   final String key;
   final int? context, parallel;
-  const ProviderAccount(this.config, this.key, this.context, this.parallel);
+  // What the owner knows about this provider. Keep cannot find out which
+  // provider or serving host writes adult fiction without refusing, so the
+  // owner says. On an ordinary provider [permissive] is a note Keep shows
+  // where a model is chosen. On a router it limits requests and the model
+  // list to [hosts], the serving companies the owner picked. The picked hosts
+  // are kept while the switch is off so turning it on again restores them.
+  final bool permissive;
+  final List<String> hosts;
+  const ProviderAccount(
+    this.config,
+    this.key,
+    this.context,
+    this.parallel, {
+    this.permissive = false,
+    this.hosts = const [],
+  });
+
+  /// The serving companies a router request is limited to, or null when the
+  /// owner has not limited this account.
+  List<String>? get permissiveHosts =>
+      permissive && config.router ? hosts : null;
+
+  /// Whether [model] can be sent with the owner's permissive hosts. Always
+  /// true for an account without that limit.
+  bool offers(String model) {
+    final only = permissiveHosts;
+    if (only == null) return true;
+    final tags = config.routedHosts(model);
+    return tags != null &&
+        tags.any((h) => h is String && only.contains(routerCompany(h)));
+  }
+
+  /// The provider's name with the owner's permissive note.
+  String get label => !permissive
+      ? config.name
+      : '${config.name} · ${config.router ? 'permissive hosts' : 'permissive'}';
+
   int capacity(ModelSettings route) =>
       context != null && context! < route.capacity ? context! : route.capacity;
   // Actor, Director and recollection share the same slots on this account,
@@ -465,6 +521,12 @@ class ProviderAccount {
           row['key'],
           row['context'],
           row['parallel'],
+          // Rows saved before these fields existed have neither.
+          permissive: row['permissive'] == true,
+          hosts: [
+            for (final h in row['hosts'] as List? ?? const [])
+              if (h is String) h,
+          ],
         ),
     ];
   }
@@ -497,6 +559,8 @@ class ProviderAccount {
           'key': account.key,
           'context': account.context,
           'parallel': account.parallel,
+          if (account.permissive) 'permissive': true,
+          if (account.hosts.isNotEmpty) 'hosts': account.hosts,
         };
       }
       return jsonEncode(map);

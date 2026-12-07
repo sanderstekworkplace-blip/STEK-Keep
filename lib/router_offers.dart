@@ -155,3 +155,14 @@ const reviewedRouterOffers = <String, List<String>>{
     'wafer/us',
   ],
 };
+
+/// The serving company in a tag, before any precision or region suffix.
+String routerCompany(String tag) => tag.split('/').first.toLowerCase();
+
+/// The companies behind the reviewed tags. An owner who limits a router to
+/// permissive hosts chooses among these. A company with no reviewed offer is
+/// not listed, so that choice can narrow the offers and never widen them.
+final reviewedRouterCompanies = {
+  for (final hosts in reviewedRouterOffers.values)
+    for (final host in hosts) routerCompany(host),
+}.toList()..sort();

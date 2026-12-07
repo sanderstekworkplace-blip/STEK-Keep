@@ -1235,6 +1235,7 @@ class Conversation extends ChangeNotifier {
         image,
         sourceBoundary: sourceBoundary,
         session: isRouterHost(uri) ? await vault.routerSession(f.id) : null,
+        permissiveHosts: connection.permissiveHosts,
       ),
     );
     flight.check();

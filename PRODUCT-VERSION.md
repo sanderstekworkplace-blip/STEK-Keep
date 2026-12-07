@@ -1,11 +1,17 @@
-# Keep — RC 1.0.6
+# Keep — RC 1.0.7
 
 ## Changes
 
-- A Figure's Actor prompt now shows the reply form with one example instead of a list of formatting rules. With the rules, a reasoning model often wrote its whole reply inside its reasoning and ended the turn with nothing to show. What If rooms keep their rules.
-- When a model reasons and then ends without writing a reply, the room error says that.
+- A provider connection has a **Permissive** switch. Keep cannot tell which service writes adult fiction without refusing, so the owner says. Keep shows the note beside the provider's name where a model is chosen. The request does not change.
+- On OpenRouter the switch is **Permissive hosts only**, with the serving hosts to choose from. Keep then sends requests only to the chosen hosts and lists only the models they serve. A model none of them serves is refused before anything is sent. The hosts offered are the ones in Keep's reviewed offers, so the choice narrows where a turn can go and never widens it. With the switch off, requests are the same as in RC 1.0.6.
+- The Ubuntu installer refreshes the package lists before it installs, so a machine with stale lists no longer fails on a missing dependency.
 
 **Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
+
+## RC 1.0.6
+
+- A Figure's Actor prompt now shows the reply form with one example instead of a list of formatting rules. With the rules, a reasoning model often wrote its whole reply inside its reasoning and ended the turn with nothing to show. What If rooms keep their rules.
+- When a model reasons and then ends without writing a reply, the room error says that.
 
 ## RC 1.0.5
 
