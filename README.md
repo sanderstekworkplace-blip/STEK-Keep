@@ -18,6 +18,16 @@ Model providers and distribution services have their own access requirements, te
 
 Figures are fictional AI characters. Keep is for adults.
 
+## Adults only
+
+> **Israel:** "I have no ethical responsibility. The credit card came out, the API got bought. Raise your damn kids."
+
+**AI:** Keep is designed for adults aged 18 and over. Before a conversation can be sent, the application requires a declared date of birth and rejects a date that indicates the user is under 18.
+
+The age declaration is self-reported. Users configure their own model provider accounts or local endpoints. Paid provider accounts are governed by the provider's own access and payment requirements.
+
+Parents and guardians are responsible for supervising their children's access to devices, payment methods and model accounts.
+
 ## Current version
 
 **RC 1.0.1.** The Windows and Android applications share a Flutter codebase. This repository contains the current source, including the shared menu component introduced after the signed RC 1.0.1 artifacts were built.
