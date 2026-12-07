@@ -1,4 +1,4 @@
-Keep for web research — RC 1.0.4, build 2066 (Windows x64 and Android arm64)
+Keep for web research — RC 1.0.5, build 2067 (Windows x64 and Android arm64)
 
 Attach this file to a fresh chat with the research question, a relevant source excerpt or a redacted Last Request receipt. It gives a researcher current product context without access to the repository or earlier conversations.
 
@@ -22,7 +22,7 @@ Paired foreground apps reconcile on local edits and remote-head events, with bou
 
 Voice, media and diagnostics
 
-Keep can read text using a system voice, local Pocket TTS or an explicitly configured Google Cloud or xAI voice. Windows dictation uses local Parakeet; Android uses the chosen keyboard. A Figure's writing voice, spoken audio and the owner's microphone input are different features. Optional weather adds only fresh conditions to Actor context. Enthusiast stats groups measurements by provider on this device. The current 30-reply block and lifetime rate each divide total readable output tokens by total elapsed minutes for completed conversations. Elapsed time includes preparation, waiting for an account slot, streaming pauses and saving. A rate with estimated readable tokens carries an ≈. Other operations, failures and cancellations have separate counts. Last Request is session-only, while summarized stats persist.
+Keep can read text using a system voice, local Pocket TTS or an explicitly configured Google Cloud or xAI voice. Windows dictation uses local Parakeet; Android uses the chosen keyboard. A Figure's writing voice, spoken audio and the owner's microphone input are different features. Optional weather adds only fresh conditions to Actor context. Enthusiast stats groups measurements by provider on this device. The current 30-reply block and lifetime rate each divide total readable output tokens by total elapsed minutes for completed conversations. Elapsed time includes preparation, waiting for an account slot, streaming pauses and saving. A reply the owner is waiting for is admitted ahead of work Keep starts by itself, and a background recollection gives up its account slot to a waiting reply. Stop ends a reply in progress without withdrawing the message. A rate with estimated readable tokens carries an ≈. Other operations, failures and cancellations have separate counts. Last Request is session-only, while summarized stats persist.
 
 If the question is about a provider
 

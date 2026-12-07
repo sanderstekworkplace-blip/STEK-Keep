@@ -120,7 +120,9 @@ extension DailyReflection on Conversation {
     bool memoryOnly = false,
   }) => drained(() async {
     if (_reflections.containsKey(id)) return 'Reflection is already running.';
-    final flight = _reflections[id] = _Flight();
+    final flight = _reflections[id] = _Flight(
+      automatic ? Priority.maintenance : Priority.requested,
+    );
     _reflectionChanged();
     String? lease;
     try {

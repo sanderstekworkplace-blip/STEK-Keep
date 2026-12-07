@@ -1,4 +1,4 @@
-import 'dart:async';
+import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'appearance.dart';
 import 'conversation.dart';
@@ -39,18 +39,44 @@ class FigureReply extends StatefulWidget {
 class _FigureReplyState extends State<FigureReply> {
   late final animated = widget.saved == null;
   String? previous;
-  bool wasPartial = true, primed = false;
-  Timer? warmup;
+  bool wasPartial = true;
+  // Typing follows the stream's own rate. Text that has arrived but is not yet
+  // shown is typed at the speed the provider has lately been sending it, so
+  // the last character lands about when the next text does. A fast stream
+  // shows nearly at once, a slow one types letter by letter instead of
+  // popping whole words, and a bursty one spreads each burst across the
+  // pause that follows. Nothing waits for a buffer to fill: the first
+  // readable text starts on the frame after it arrives, and no text is held
+  // back longer than a second.
+  final sinceArrival = Stopwatch();
+  // Characters received and milliseconds elapsed over roughly the last two
+  // seconds of arrivals. Both fade at the same pace, so their ratio is the
+  // recent rate, pauses included.
+  double arrivedCharacters = 0, arrivedMs = 0;
+  Duration span = Duration.zero;
   String indexedText = '';
   int lastEnd = -1;
   Widget revealed = const ReplySwarm();
   var paragraphs = <List<({String text, bool beat, bool bold})>>[];
   var offsets = <int>[0];
 
-  @override
-  void dispose() {
-    warmup?.cancel();
-    super.dispose();
+  // The first arrival, or a reply delivered whole, has no rate yet. Type it at
+  // four milliseconds a character.
+  void pace(int shown, int before) {
+    final total = offsets.length - 1;
+    if (sinceArrival.isRunning) {
+      final gap = sinceArrival.elapsedMilliseconds;
+      final kept = exp(-gap / 2000);
+      arrivedCharacters = arrivedCharacters * kept + max(0, total - before);
+      arrivedMs = arrivedMs * kept + gap;
+    }
+    sinceArrival
+      ..reset()
+      ..start();
+    final each = arrivedCharacters > 0 ? arrivedMs / arrivedCharacters : 4.0;
+    span = Duration(
+      milliseconds: ((total - shown) * each).round().clamp(0, 1000),
+    );
   }
 
   void read(String source, bool partial) {
@@ -158,9 +184,13 @@ class _FigureReplyState extends State<FigureReply> {
     // finality changes, then reveal cached runs at grapheme boundaries.
     // Intermediate animation ticks should never rewrite the stored reply.
     if (source != previous || partial != wasPartial) {
+      final arrived = source != previous && source.isNotEmpty;
+      final shown = lastEnd < 0 ? 0 : offsets.indexOf(lastEnd);
+      final before = offsets.length - 1;
       previous = source;
       wasPartial = partial;
       read(source, partial);
+      if (animated && arrived) pace(shown < 0 ? 0 : shown, before);
       lastEnd = -1;
     }
     if (!animated || MediaQuery.disableAnimationsOf(context)) {
@@ -171,21 +201,14 @@ class _FigureReplyState extends State<FigureReply> {
       }
       return SelectionArea(child: revealed);
     }
-    if (source.isNotEmpty && warmup == null) {
-      final delay = widget.stream?.hasReplyRules == true
-          ? const Duration(seconds: 2)
-          : const Duration(milliseconds: 900);
-      warmup = Timer(delay, () => setState(() => primed = true));
-    }
     return RepaintBoundary(
       child: TweenAnimationBuilder<double>(
-        tween: Tween(
-          begin: 0,
-          end: primed ? (offsets.length - 1).toDouble() : 0.0,
-        ),
-        duration: const Duration(milliseconds: 1000),
+        tween: Tween(begin: 0, end: (offsets.length - 1).toDouble()),
+        duration: span,
         builder: (_, value, _) {
-          final end = offsets[value.floor().clamp(0, offsets.length - 1)];
+          // Any progress shows the next character, so the first one appears
+          // on the first animated frame.
+          final end = offsets[value.ceil().clamp(0, offsets.length - 1)];
           if (end != lastEnd) {
             lastEnd = end;
             revealed = render(end);

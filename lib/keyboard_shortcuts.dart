@@ -7,6 +7,7 @@ enum KeepShortcut {
   figures('Open Figures', LogicalKeyboardKey.keyO, control: true),
   create('Create a Figure', LogicalKeyboardKey.keyN, control: true),
   compose('Focus your draft', LogicalKeyboardKey.keyL, control: true),
+  stop('Stop a reply in progress', LogicalKeyboardKey.escape),
   settings('Open Settings', LogicalKeyboardKey.comma, control: true),
   guide('Show keyboard shortcuts', LogicalKeyboardKey.slash, control: true),
   help('Open Help', LogicalKeyboardKey.f1),

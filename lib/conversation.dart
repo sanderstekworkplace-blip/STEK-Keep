@@ -34,7 +34,6 @@ const _receiveTimeout = Duration(minutes: 3);
 class Inference extends ChangeNotifier {
   final String operation, figure, providerId, endpoint, request;
   final DateTime started = DateTime.now();
-  final bool hasReplyRules;
   ReplyFilter? _filter;
   String? response, visible, error, provider, finish, model, saved;
   StringBuffer? _streamText;
@@ -245,8 +244,15 @@ class Inference extends ChangeNotifier {
               protocol == ProviderProtocol.anthropic && !stopped
         : finish != protocol.complete &&
               (protocol != ProviderProtocol.chat || finish != null)) {
+      // A reasoning model can spend the entire budget before its first word.
+      // Say so: the bare finish reason reads like a provider fault.
+      final wrote = (completedText ?? _streamText?.toString() ?? '')
+          .trim()
+          .isNotEmpty;
       throw StateError(
-        'The reply ended with ${finish ?? "no finish reason"}. See Last Request.',
+        !wrote && const {'length', 'max_tokens', 'MAX_TOKENS'}.contains(finish)
+            ? 'The model used its whole output budget before writing any reply. Reasoning counts against that budget. Lower the reasoning effort or raise the output budget in this model’s settings. See Last Request.'
+            : 'The reply ended with ${finish ?? "no finish reason"}. See Last Request.',
       );
     }
     completeContent(
@@ -270,7 +276,7 @@ class Inference extends ChangeNotifier {
     this.retrieved,
     this.recollection, [
     this._filter,
-  ]) : hasReplyRules = _filter != null;
+  ]);
 
   // Keep the provider accounting alongside the amount of reply text delivered.
   Future<void> recordStats(Vault vault, String outcome) async {
@@ -509,15 +515,28 @@ final Future<String> writingDevice = () async {
 class _Flight {
   HttpClient? client;
   bool cancelled = false;
+  String stopNote = 'Stopped before the response finished.';
+  final _stopped = Completer<Never>()..future.ignore();
+  final Priority _priority;
+  _Flight([this._priority = Priority.maintenance]);
+  Priority get priority => _priority;
 
   void cancel() {
+    if (cancelled) return;
     cancelled = true;
+    _stopped.completeError(StateError('Request cancelled.'));
     client?.close(force: true);
   }
 
   void check() {
     if (cancelled) throw StateError('Request cancelled.');
   }
+
+  /// A wait the owner can leave with Stop. Closing the connection ends a
+  /// request that is already on the wire. The forecast, a recollection and the
+  /// account queue have no connection of this flight's to close, so the turn
+  /// stops waiting for them and their own work finishes without it.
+  Future<T> until<T>(Future<T> work) => Future.any([work, _stopped.future]);
 }
 
 class PendingReply extends _Flight {
@@ -529,8 +548,36 @@ class PendingReply extends _Flight {
   PendingReply(String? head, Message? regenerate)
     : expectedHead = head,
       replacedId = regenerate?.id,
-      parent = regenerate == null ? head : regenerate.parent;
+      parent = regenerate == null ? head : regenerate.parent,
+      super(Priority.reply);
 }
+
+/// One recollection per Figure at a time. Started after a reply it is upkeep:
+/// it waits behind the owner's requests and gives its slot to one that would
+/// otherwise wait for it. Once a turn cannot fit its request without the
+/// note, the same recollection is part of that turn and runs to its end.
+class _Recall extends _Flight {
+  late final Future<void> done;
+  bool required;
+  _Recall(this.required);
+  @override
+  Priority get priority => required ? Priority.reply : Priority.maintenance;
+
+  void giveWay() {
+    if (required) return;
+    stopNote =
+        'Set aside so a reply could start. Keep writes it after a later reply.';
+    cancel();
+  }
+}
+
+/// Why upkeep for a Figure is sitting out the next [skip] replies.
+typedef _RecallHold = ({
+  String conditions,
+  int failures,
+  int interruptions,
+  int skip,
+});
 
 HttpClient _modelClient() =>
     privateClient(allowLocalModels: true)
@@ -559,7 +606,11 @@ class Conversation extends ChangeNotifier {
   final _idleClients = <HttpClient>[];
   void cancelTurn(String figure) => pendingReplies[figure]?.cancel();
 
-  final _compacting = <String, Future<void>>{};
+  final _compacting = <String, _Recall>{};
+  final _recallHolds = <String, _RecallHold>{};
+  // Notes written per Figure this session. A turn reads its context before
+  // it waits on the provider, so a note can land while its reply is in flight.
+  final _notes = <String, int>{};
   final _reflections = <String, _Flight>{};
   Iterable<String> get writingDiary => _reflections.keys;
   final _running = <Future<void>>{};
@@ -586,63 +637,164 @@ class Conversation extends ChangeNotifier {
     _idleClients.clear();
   }
 
+  // The Actor settings and input limit a recollection ran under. A hold
+  // lasts only while they stay the same, since a different model, budget or
+  // context is a different request.
+  String _recallConditions(Figure f, int limit) =>
+      '${jsonEncode(f.route.fields)} $limit';
+
+  // Upkeep after a saved reply. Each attempt is a paid request, so one that
+  // failed sits out 1, 3, 7 and then 15 replies. One that gave way to a reply
+  // starts again after the next reply, then sits out one more reply each
+  // time it gives way again, three at most. A reply that cannot fit without
+  // the note asks for it directly and ignores the hold, so upkeep that keeps
+  // giving way still gets done before the context overflows.
+  void _recallAfterReply(
+    Figure f,
+    ContextSlice slice,
+    int size,
+    int limit,
+    Map<String, String> documents,
+  ) {
+    final hold = _recallHolds[f.id];
+    if (hold != null &&
+        hold.skip > 0 &&
+        hold.conditions == _recallConditions(f, limit)) {
+      _recallHolds[f.id] = (
+        conditions: hold.conditions,
+        failures: hold.failures,
+        interruptions: hold.interruptions,
+        skip: hold.skip - 1,
+      );
+      return;
+    }
+    // Each compacted span refers only to immutable source messages.
+    // Its model failure stays in the session inspector.
+    unawaited(
+      _recall(
+        f,
+        slice,
+        size,
+        limit,
+        documents,
+        required: false,
+      ).catchError((Object _) {}),
+    );
+  }
+
   Future<void> _recall(
     Figure f,
     ContextSlice slice,
     int total,
     int limit,
-    Map<String, String> documents,
-  ) => _compacting[f.id] ??=
-      drained(() async {
-        final target = min(8192, limit ~/ 2);
-        // Include only complete exchanges. Leave at least the last two intact.
-        var cut = 0, remaining = total, sourceTokens = 0;
-        for (var i = 0; i < slice.recent.length - 3; i++) {
-          final m = slice.recent[i];
-          final size = textTokens(contextText(m, documents));
-          if (sourceTokens + size > limit - 500) break;
-          sourceTokens += size;
-          remaining -= size;
-          if (m.role == 'assistant') {
-            cut = i + 1;
-            if (remaining + 700 <= target) break;
-          }
-        }
-        if (cut == 0) {
-          throw StateError(
-            'The recent exchanges and Figure instructions exceed this model’s input budget.',
+    Map<String, String> documents, {
+    required bool required,
+  }) {
+    final running = _compacting[f.id];
+    if (running != null) {
+      if (!running.cancelled) {
+        if (required) running.required = true;
+        return running.done;
+      }
+      // It gave way a moment ago and is still letting go of its slot. Upkeep
+      // has nothing to add. A reply that needs the note starts a new one.
+      if (!required) return Future.value();
+      return running.done
+          .catchError((Object _) {})
+          .then(
+            (_) => _recall(f, slice, total, limit, documents, required: true),
           );
-        }
-        final source = slice.recent.take(cut).toList();
-        final noteLimit = min(2000, (f.route.capacity - f.route.budget) ~/ 6);
-        final result = await infer(
-          f,
-          'Recollection',
-          _sourcePrompt(
-            'You are ${f.name}. Recall what happened with ${f.partner} in up to ${min(300, noteLimit ~/ 3)} words. Preserve who did what, what each of you promised or imagined, the physical details that mattered, and what is unresolved.',
-            attributedText(f, source, documents: documents),
-          ),
-          maxOutput: min(f.route.budget, noteLimit + 512),
-        );
-        if (textTokens(result.visible!) > noteLimit) {
-          result.error =
-              'The recollection exceeded its space in the next request. The original exchanges remain active.';
-          throw StateError(result.error!);
-        }
-        await vault.db.execute(
-          'INSERT INTO recollections(figure,first,last,body,basis) VALUES(?,?,?,?,?) ON CONFLICT(figure,first,last) DO UPDATE SET body=excluded.body,basis=excluded.basis',
-          [
-            f.id,
-            source.first.id,
-            source.last.id,
-            result.visible,
-            recollectionBasis(source),
-          ],
-        );
-      }).whenComplete(() {
-        _compacting.remove(f.id);
-        _structural();
-      });
+    }
+    final recall = _compacting[f.id] = _Recall(required);
+    final earlier = evidence.lastOrNull;
+    return recall.done =
+        drained(() async {
+          try {
+            final target = min(8192, limit ~/ 2);
+            // Include only complete exchanges. Leave at least the last two intact.
+            var cut = 0, remaining = total, sourceTokens = 0;
+            for (var i = 0; i < slice.recent.length - 3; i++) {
+              final m = slice.recent[i];
+              final size = textTokens(contextText(m, documents));
+              if (sourceTokens + size > limit - 500) break;
+              sourceTokens += size;
+              remaining -= size;
+              if (m.role == 'assistant') {
+                cut = i + 1;
+                if (remaining + 700 <= target) break;
+              }
+            }
+            if (cut == 0) {
+              throw StateError(
+                'The recent exchanges and Figure instructions exceed this model’s input budget.',
+              );
+            }
+            final source = slice.recent.take(cut).toList();
+            final noteLimit = min(
+              2000,
+              (f.route.capacity - f.route.budget) ~/ 6,
+            );
+            final result = await infer(
+              f,
+              'Recollection',
+              _sourcePrompt(
+                'You are ${f.name}. Recall what happened with ${f.partner} in up to ${min(300, noteLimit ~/ 3)} words. Preserve who did what, what each of you promised or imagined, the physical details that mattered, and what is unresolved.',
+                attributedText(f, source, documents: documents),
+              ),
+              maxOutput: min(f.route.budget, noteLimit + 512),
+            );
+            if (textTokens(result.visible!) > noteLimit) {
+              result.error =
+                  'The recollection exceeded its space in the next request. The original exchanges remain active.';
+              throw StateError(result.error!);
+            }
+            await vault.db.execute(
+              'INSERT INTO recollections(figure,first,last,body,basis) VALUES(?,?,?,?,?) ON CONFLICT(figure,first,last) DO UPDATE SET body=excluded.body,basis=excluded.basis',
+              [
+                f.id,
+                source.first.id,
+                source.last.id,
+                result.visible,
+                recollectionBasis(source),
+              ],
+            );
+            _recallHolds.remove(f.id);
+            _notes[f.id] = (_notes[f.id] ?? 0) + 1;
+          } catch (_) {
+            final conditions = _recallConditions(f, limit);
+            final held = _recallHolds[f.id];
+            final before = held?.conditions == conditions ? held : null;
+            final gaveWay = recall.cancelled;
+            final failures = (before?.failures ?? 0) + (gaveWay ? 0 : 1);
+            final interruptions = gaveWay
+                ? (before?.interruptions ?? 0) + 1
+                : 0;
+            final skip = gaveWay
+                ? min(interruptions - 1, 3)
+                : min((1 << failures) - 1, 15);
+            _recallHolds[f.id] = (
+              conditions: conditions,
+              failures: failures,
+              interruptions: interruptions,
+              skip: skip,
+            );
+            // Only this attempt's own request. A failure before the request
+            // was built leaves no record to annotate.
+            final record = evidence
+                .skip(earlier == null ? 0 : evidence.indexOf(earlier) + 1)
+                .where((r) => r.operation == 'Recollection' && r.figure == f.id)
+                .lastOrNull;
+            if (!gaveWay && record?.error != null) {
+              record!.saved =
+                  'No recollection was saved. Keep tries again after $skip more ${skip == 1 ? 'reply' : 'replies'}, or when a reply cannot fit without it.';
+            }
+            rethrow;
+          }
+        }).whenComplete(() {
+          _compacting.remove(f.id);
+          _structural();
+        });
+  }
 
   Future<void>? _away;
   final _retryAfter = <String, DateTime>{};
@@ -855,6 +1007,7 @@ class Conversation extends ChangeNotifier {
         throw StateError('Select a user message to answer.');
       }
       // Rank memories and compact the same eligible branch for this request.
+      final notes = _notes[f.id];
       final included = await includedHistory(vault, f.id, history);
       var slice = await activeContext(vault, f, history, included);
       if (slice.recent.lastOrNull?.id != parent) {
@@ -864,9 +1017,8 @@ class Conversation extends ChangeNotifier {
       }
       final ranked = await actorMaterial(vault, f, included);
       // Weather can be unavailable while conversation is online.
-      final weather = await forecast.catchError(
-        (_) => null,
-        test: (e) => e is Exception,
+      final weather = await pending.until(
+        forecast.catchError((_) => null, test: (e) => e is Exception),
       );
       final documents = await vault.attachmentContextFor(f, slice.recent);
       List<Map<String, String>> assemble(
@@ -908,7 +1060,11 @@ class Conversation extends ChangeNotifier {
         size = measure();
       }
       while (size > limit) {
-        await _recall(f, slice, size, limit, documents);
+        // This reply cannot be asked for until the note exists, so the
+        // recollection is part of the turn, not upkeep.
+        await pending.until(
+          _recall(f, slice, size, limit, documents, required: true),
+        );
         slice = await activeContext(
           vault,
           f,
@@ -947,11 +1103,12 @@ class Conversation extends ChangeNotifier {
                 }
               },
       );
-      // Unsay or an erase removed this turn while the reply was in flight.
-      // The reply has no message to belong to, and the owner asked for that.
+      // Stop, Unsay or an erase ended this turn while the reply was in flight.
+      // The owner asked for that, and after Unsay or an erase the reply has
+      // no message to belong to.
       if (pending.cancelled) {
         response.saved =
-            'The turn was withdrawn during inference. The reply was not saved.';
+            'The turn was stopped or withdrawn during inference. The reply was not saved.';
         return;
       }
       try {
@@ -971,21 +1128,21 @@ class Conversation extends ChangeNotifier {
             shuffle: filter.shuffle,
           );
         }
-        if (size >= min(12288, limit * 3 ~/ 4) && slice.recent.length >= 5) {
-          // Each compacted span refers only to immutable source messages.
-          // Its model failure stays in the session inspector.
-          unawaited(
-            _recall(f, slice, size, limit, documents).catchError((Object _) {}),
-          );
+        // A note that landed during this turn already shortened the next
+        // request. This turn's own size no longer says upkeep is due.
+        if (size >= min(12288, limit * 3 ~/ 4) &&
+            slice.recent.length >= 5 &&
+            _notes[f.id] == notes) {
+          _recallAfterReply(f, slice, size, limit, documents);
         }
       } catch (e) {
         response.error = 'Reply received. Saving failed. $e';
         rethrow;
       }
     } catch (_) {
-      // Withdrawing closes the connection and deletes the parent message, so
-      // the turn fails wherever it is. That failure is the requested outcome,
-      // not an error for the room to show.
+      // Stop closes the connection, and withdrawing also deletes the parent
+      // message, so the turn fails wherever it is. That failure is the
+      // requested outcome, not an error for the room to show.
       if (pending.cancelled) return;
       rethrow;
     } finally {
@@ -1051,6 +1208,7 @@ class Conversation extends ChangeNotifier {
         switch (operation) {
           'Conversation' => pendingReplies[f.id],
           'Daily reflection' => _reflections[f.id],
+          'Recollection' => _compacting[f.id],
           _ => null,
         } ??
         _Flight();
@@ -1105,7 +1263,18 @@ class Conversation extends ChangeNotifier {
       // the request-preparation measurement shown in Last Request.
       record.preparationMs = preparation?.elapsedMilliseconds;
       final queued = Stopwatch()..start();
-      release = await connection.admit(streaming);
+      final admission = connection.admit(
+        () => flight.priority,
+        giveWay: flight is _Recall ? flight.giveWay : null,
+      );
+      try {
+        release = await flight.until(admission);
+      } catch (_) {
+        // A stopped turn keeps its place in the queue only to pass the slot
+        // on. Dropping the place would strand every request behind it.
+        unawaited(admission.then((free) => free()));
+        rethrow;
+      }
       record.queueMs = queued.elapsedMilliseconds;
       final connect = Stopwatch()..start();
       if (beforeDispatch != null) await beforeDispatch();
@@ -1113,33 +1282,39 @@ class Conversation extends ChangeNotifier {
       final client = flight.client = _idleClients.isEmpty
           ? _modelClient()
           : _idleClients.removeLast();
-      final request = await privateRequest(
-        client,
-        'POST',
-        uri,
-        json: true,
-        credential: config.credential(key),
-        anthropic: config.anthropic,
-        routerMetadata: isRouterHost(uri),
+      final request = await flight.until(
+        privateRequest(
+          client,
+          'POST',
+          uri,
+          json: true,
+          credential: config.credential(key),
+          anthropic: config.anthropic,
+          routerMetadata: isRouterHost(uri),
+        ),
       );
       record.connectionMs = connect.elapsedMilliseconds;
       final payload = utf8.encode(body);
       request.add(payload);
       record.requestBytes = payload.length;
       final wire = Stopwatch()..start();
-      final http = await request.close().timeout(
-        _receiveTimeout,
-        onTimeout: () {
-          request.abort();
-          throw TimeoutException(
-            'The provider did not return response headers in three minutes.',
-          );
-        },
+      final http = await flight.until(
+        request.close().timeout(
+          _receiveTimeout,
+          onTimeout: () {
+            request.abort();
+            throw TimeoutException(
+              'The provider did not return response headers in three minutes.',
+            );
+          },
+        ),
       );
       await record._receive(http, config.protocol, wire, watch, redact);
       return record;
     } catch (e) {
-      record.error = redact(e.toString());
+      // A stopped request fails with whatever the closed socket reports.
+      // Last Request names what stopped it, not that transport error.
+      record.error = flight.cancelled ? flight.stopNote : redact(e.toString());
       rethrow;
     } finally {
       record.turnUs = (preparation ?? watch).elapsedMicroseconds;

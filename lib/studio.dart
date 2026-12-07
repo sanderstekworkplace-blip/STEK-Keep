@@ -1395,10 +1395,13 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
                 if (messages.lastOrNull?.role == 'user' &&
                     pending?.replacedId == null)
                   button(Icons.undo, 'Unsay', () => unsay(f)),
+                // A running turn owns this button as Stop. The user message
+                // stays, so Retry and Unsay follow as for any unanswered
+                // turn, and a stopped regeneration leaves the saved reply.
                 identifiedControl(
-                  'keep.room.send',
+                  busy ? 'keep.room.stop' : 'keep.room.send',
                   IconButton.filled(
-                    style: Platform.isWindows && !busy
+                    style: Platform.isWindows && pending?.cancelled != true
                         ? IconButton.styleFrom(
                             side: BorderSide(
                               color: Theme.of(
@@ -1409,9 +1412,23 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
                             ),
                           )
                         : null,
-                    tooltip: unanswered ? 'Retry reply' : 'Send',
-                    onPressed: busy ? null : submit,
-                    icon: Icon(unanswered ? Icons.refresh : Icons.arrow_upward),
+                    tooltip: busy
+                        ? 'Stop reply'
+                        : unanswered
+                        ? 'Retry reply'
+                        : 'Send',
+                    onPressed: pending == null
+                        ? submit
+                        : pending.cancelled
+                        ? null
+                        : () => session.cancelTurn(f.id),
+                    icon: Icon(
+                      busy
+                          ? Icons.stop
+                          : unanswered
+                          ? Icons.refresh
+                          : Icons.arrow_upward,
+                    ),
                   ),
                 ),
               ],
@@ -1633,6 +1650,8 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
         KeepShortcut.figures.binding: screens['figures']!,
         KeepShortcut.create.binding: screens['figure.create']!,
         if (f != null) KeepShortcut.compose.binding: draftFocus.requestFocus,
+        if (f != null && session.pendingReplies.containsKey(f.id))
+          KeepShortcut.stop.binding: () => session.cancelTurn(f.id),
         KeepShortcut.settings.binding: screens['settings']!,
         KeepShortcut.guide.binding: screens['keyboard-shortcuts']!,
         KeepShortcut.help.binding: screens['help']!,

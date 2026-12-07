@@ -65,7 +65,7 @@ So the builds on this page are the only official ones. An app called Keep in eit
 
 ## Current version
 
-**RC 1.0.4 · Build 2066.** On a phone held upright, the room portrait stays below the status bar and camera cutout, including after you crop it. [Downloads and installation instructions for Windows, Android and Ubuntu](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/tag/v1.0.4).
+**RC 1.0.5 · Build 2067.** The send button turns into **Stop** while a reply is on its way. Your reply goes ahead of Keep’s own background work, and it starts typing the moment its first text arrives. [Downloads and installation instructions for Windows, Android and Ubuntu](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/tag/v1.0.5).
 
 ### Windows
 
@@ -81,11 +81,11 @@ Keep’s Windows build carries no signature from a certificate authority Microso
 
 ### Android
 
-ARM64 means your Android phone or tablet. Download [Keep-RC-1.0.4-Android-arm64.apk](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.4/Keep-RC-1.0.4-Android-arm64.apk) on it, open the file and allow the install. Keep needs Android 7 or later.
+ARM64 means your Android phone or tablet. Download [Keep-RC-1.0.5-Android-arm64.apk](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.5/Keep-RC-1.0.5-Android-arm64.apk) on it, open the file and allow the install. Keep needs Android 7 or later.
 
 Google is phasing in developer verification, and Keep’s APK isn’t registered with it. If your phone refuses the install, two routes still work.
 
-- **ADB, from a computer.** Turn on USB debugging, connect the phone and run `adb install -r Keep-RC-1.0.4-Android-arm64.apk`. No waiting period.
+- **ADB, from a computer.** Turn on USB debugging, connect the phone and run `adb install -r Keep-RC-1.0.5-Android-arm64.apk`. No waiting period.
 - **Google’s advanced flow, on the phone.** Turn on **Allow apps from unverified developers** in Developer options, wait out Google’s 24 hours, then tap **Install anyway**.
 
 On a Samsung Galaxy, turn off Auto Blocker first. [Every step for all three routes](docs/android-install.md)
@@ -98,11 +98,11 @@ On a Samsung Galaxy, turn off Auto Blocker first. [Every step for all three rout
   wget -qO- https://github.com/sanderstekworkplace-blip/STEK-Keep/raw/main/Install-Ubuntu.sh | sh
   ```
 
-  It downloads the package, checks it against its published checksum and hands it to `apt`. [Download the package yourself](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.4/Keep-RC-1.0.4-Ubuntu-amd64.deb).
+  It downloads the package, checks it against its published checksum and hands it to `apt`. [Download the package yourself](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.5/Keep-RC-1.0.5-Ubuntu-amd64.deb).
 - **Fedora.** Take that same `.deb`, feed it to `alien`, and out comes an RPM. You get to see how it likes your Fedora install.
 - **Arch.** Here's the source. We considered saving you an afternoon, then remembered you masochists picked Arch on purpose.
 
-We'll help if the Ubuntu build breaks. Bring the first useful error. Fedora and Arch packaging belongs to whoever takes it on. [Install, convert or build RC 1.0.4](docs/ubuntu-wayland.md).
+We'll help if the Ubuntu build breaks. Bring the first useful error. Fedora and Arch packaging belongs to whoever takes it on. [Install, convert or build RC 1.0.5](docs/ubuntu-wayland.md).
 
 ## What you can do
 
@@ -111,6 +111,8 @@ We'll help if the Ubuntu build breaks. Bring the first useful error. Fedora and 
 - Choose an Actor to write dialogue and an optional Director to reflect, maintain diaries and record memories.
 - Choose **+ → Create What If** in the composer and enter a premise to open a separate room. You can return to the original conversation from **Figures**.
 - Pin memories, revisit branches, regenerate replies and attach pictures when your model supports them.
+- Stop a reply that is taking too long. Your message stays, so you can change the Actor model and retry.
+- Get your reply first. When your provider takes one request at a time, Keep sets its own background recollection aside the moment you send.
 - Inspect requests, responses, timing and local usage measurements.
 - Back up your vault with a password and pair your devices through a Firebase project you control.
 - Use on-device or optional cloud speech, customizable portraits and appearance.
@@ -148,7 +150,7 @@ On Android, here’s Mr. Keep Himbo trying to identify his coffee. Open his **Id
 
 One device can run Keep without Firebase. To keep a phone and desktop in sync, use your own Firebase project. For a one-time move, use an encrypted backup. [Set up device sync](MIGRATION.md#set-up-device-sync) · [Move a vault once](MIGRATION.md#restore-or-transfer-a-current-vault)
 
-On Windows and Android with a physical keyboard, press **Shift+X** for an asterisk, **Shift+Tab** to switch composer modes, **Ctrl+Enter** to send, **Ctrl+K** for Room tools and **Ctrl+/** for the complete shortcut list.
+On Windows and Android with a physical keyboard, press **Shift+X** for an asterisk, **Shift+Tab** to switch composer modes, **Ctrl+Enter** to send, **Esc** to stop a reply, **Ctrl+K** for Room tools and **Ctrl+/** for the complete shortcut list.
 
 ## Source and documentation
 

@@ -387,6 +387,18 @@ Map<String, Object?> modelEnvelope(
 // The live single-slot trial verified the already-running request, interactive
 // waiter, then discretionary waiter order (VERIFICATION.md). This is not a
 // provider-wide quota shared across separate devices or installations.
+/// Keep exists for conversation. A reply the owner is waiting for goes first,
+/// then other work the owner asked for, then what Keep does on its own.
+enum Priority { reply, requested, maintenance }
+
+class _Slot {
+  final Priority Function() priority;
+  final void Function()? giveWay;
+  final ready = Completer<void>();
+  bool asked = false;
+  _Slot(this.priority, this.giveWay);
+}
+
 class ProviderAccount {
   final ProviderConfig config;
   final String key;
@@ -394,24 +406,51 @@ class ProviderAccount {
   const ProviderAccount(this.config, this.key, this.context, this.parallel);
   int capacity(ModelSettings route) =>
       context != null && context! < route.capacity ? context! : route.capacity;
-  // Actor, Director and recollection share the same slots on this account.
-  // Occupied slots stay in the list through hand-off, so a new arrival cannot
-  // jump ahead of a waiter. Interactive replies get first claim on a release.
-  static final _requests =
-      <String, List<({bool interactive, Completer<void> ready})>>{};
-  Future<void Function()> admit(bool interactive) async {
+  // Actor, Director and recollection share the same slots on this account,
+  // for every Figure that uses it. Occupied slots stay in the list through
+  // hand-off, so a new arrival cannot jump ahead of a waiter. A release goes
+  // to the waiter with the highest priority, oldest first. Priority is read
+  // when it is needed: a recollection that a reply starts waiting on rises
+  // with it. A request that would have to wait asks one running job of lower
+  // priority to give way, if that job offers to. The slot still passes on
+  // only when that job has closed its connection and released it, so the
+  // account never runs more than its limit from this device.
+  static final _requests = <String, List<_Slot>>{};
+  Future<void Function()> admit(
+    Priority Function() priority, {
+    void Function()? giveWay,
+  }) async {
     final queue = _requests.putIfAbsent(config.id, () => []);
-    final slot = (interactive: interactive, ready: Completer<void>());
-    if (parallel == null || queue.length < parallel!) slot.ready.complete();
+    final slot = _Slot(priority, giveWay);
+    if (parallel == null || queue.length < parallel!) {
+      slot.ready.complete();
+    } else {
+      final mine = priority().index;
+      final lower = queue
+          .where(
+            (s) =>
+                s.ready.isCompleted &&
+                !s.asked &&
+                s.giveWay != null &&
+                s.priority().index > mine,
+          )
+          .firstOrNull;
+      if (lower != null) {
+        lower.asked = true;
+        lower.giveWay!();
+      }
+    }
     queue.add(slot);
     await slot.ready.future;
     return () {
       queue.remove(slot);
       if (queue.isEmpty) _requests.remove(config.id);
-      final waiting = queue.where((s) => !s.ready.isCompleted);
-      final next =
-          waiting.where((s) => s.interactive).firstOrNull ??
-          waiting.firstOrNull;
+      _Slot? next;
+      for (final s in queue.where((s) => !s.ready.isCompleted)) {
+        if (next == null || s.priority().index < next.priority().index) {
+          next = s;
+        }
+      }
       next?.ready.complete();
     };
   }

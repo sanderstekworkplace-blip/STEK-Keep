@@ -1,6 +1,17 @@
-# Keep — RC 1.0.4
+# Keep — RC 1.0.5
 
 ## Changes
+
+- While a reply is on its way, the send button becomes Stop and Esc does the same. Your message stays in the chat, so you can change the Actor model and retry. Stopping a regeneration leaves the saved reply in place.
+- A reply you are waiting for goes ahead of work Keep starts by itself. When your account has no free request, a background recollection gives up its place and runs after a later reply.
+- A recollection that fails waits 1, 3, 7 and then 15 replies before each new attempt. Last Request says when Keep tries again.
+- A reply starts typing as soon as its first text arrives and keeps to the pace the provider sends it. The fixed wait of about a second is gone.
+- When a model spends its whole output budget on reasoning, the room error says so and names the two settings that fix it.
+- The Windows package carries the Visual C++ runtime beside Keep.exe.
+
+**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
+
+## RC 1.0.4
 
 - Open the + menu in the composer and choose Create What If to start a separate room from a scene premise.
 - On upright phones, both original and cropped room portraits stay below the status bar and camera cutout.
