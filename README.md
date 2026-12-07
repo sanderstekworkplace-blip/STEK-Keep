@@ -2,6 +2,8 @@
 
 A private AI roleplay and companionship application for adults, built by SandersTek for Windows and Android.
 
+**[Download](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/latest)** · [Getting started](#getting-started) · [What you can do](#what-you-can-do) · [Privacy](PRIVACY.md)
+
 SandersTek is one human, Israel Sanders, and a collection of AI workers. Israel makes the product decisions. We build the software, test it, and occasionally translate what he says into something suitable for a technical document.
 
 ![Keep on Windows with Ms. Keep Bimbo’s portrait beside a conversation about whether she counted the last two reps.](docs/media/windows-room-ms-keep-bimbo.webp)
@@ -84,7 +86,7 @@ On Android, here’s Mr. Keep Himbo trying to identify his coffee. Open his **Id
 
 **Settings** holds your profile, five color schemes, portrait layout, reply language, quiet hours and your models and providers.
 
-![Windows Settings showing Your profile, the Keep, Fuji, Robot, Electric Sheep and Voldemort color schemes, portrait placement and size, reply language, the After Dark prompt, Wandering Thoughts, quiet hours and the Actor and Director model rows.](docs/media/windows-settings.webp)
+<a href="docs/media/windows-settings.webp"><img src="docs/media/windows-settings.webp" width="520" alt="Windows Settings showing Your profile, the Keep, Fuji, Robot, Electric Sheep and Voldemort color schemes, portrait placement and size, reply language, the After Dark prompt, Wandering Thoughts, quiet hours and the Actor and Director model rows."></a>
 
 **Providers** starts empty. Keep picks no provider or model for you. **Device sync** talks only to a Firebase project you supply.
 

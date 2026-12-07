@@ -64,6 +64,8 @@ Independent builders can use flutter build windows --release and build the Andro
 
 The official version and build counter are declared in [PRODUCT-VERSION.md](../PRODUCT-VERSION.md) and [pubspec.yaml](../pubspec.yaml). SDKs and dependencies may evolve; qualify changes with actual target builds.
 
+RC is the released stage. Each RC goes on GitHub as a full release, and the newest is marked Latest. That puts it in the repository sidebar and keeps the README’s **Download** link, which points to `/releases/latest`, on the current build. A release flagged Pre-release gets neither.
+
 ## Agent navigation
 
 Keep exposes named destinations in both release and debug; only debug exposes live control inspection and field input. Run ./Keep-UI.ps1 -Lab list to discover destinations on Windows, or add -Platform Android for the phone. See [navigation](../lib/navigation.dart).
