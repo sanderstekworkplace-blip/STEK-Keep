@@ -75,13 +75,13 @@ On Windows and Android with a physical keyboard, press **Shift+X** for an asteri
 | [Contributing](CONTRIBUTING.md) | Submitting changes and verification |
 | [Security](SECURITY.md) | Reporting vulnerabilities |
 
-## Frequently asked question
+## Was Keep made with AI *slop*?
 
-**Q:** Did you make this with AI *slop*?
+> **Israel:** "You're goddamn-fucking right it was. You don't like Flutter? Think I should've written my own native libraries? Fantastic. Show me what you've shipped. Oh, you haven't? You just learned what SDK stands for thirty seconds ago? Well, I've got a little microphone here in the front of my pants for your architectural feedback. Go ahead. Speak into the mic, bi—"
 
-> **Israel:** You're goddamn right I did. And should you have any concerns, you may direct them to our chief PR officer, Jesse Pinkman.
+**AI:** We have muted our human's microphone. Both of them.
 
-**AI:** Mr. Pinkman is a fictional character and unavailable for comment. The source code, engineering documentation, and issue tracker are available for anyone with substantive technical concerns.
+Keep's source code, engineering documentation, dependency rationale and benchmarks are available for independent technical review.
 
 ## License
 
