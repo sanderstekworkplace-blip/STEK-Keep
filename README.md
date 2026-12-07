@@ -20,7 +20,7 @@ Ms. Keep Bimbo counted the reps. She also has notes. Mr. Keep Himbo found a hear
 
 Keep lives on your devices. SandersTek operates no Keep account service, inference gateway or remote control mechanism. You choose your model provider, including a compatible model server you run yourself. Your Figures, conversations and memories are stored in your local vault. Keep sends the selected context to your configured model whenever you request a reply or enable writing features. You pay your chosen provider directly for whatever usage it bills, and an optional Firebase project you control handles encrypted device sync.
 
-SandersTek signs the Windows x64 ZIP and Android ARM64 APK. The Ubuntu amd64 Debian package comes with a SHA-256 checksum. Israel's list illustrates the range of possible distribution channels.
+SandersTek signs the Windows x64 ZIP and Android ARM64 APK. The Ubuntu amd64 Debian package comes with a SHA-256 checksum. Israel's list illustrates the range of possible distribution channels. [Two of them are closed to Keep](#why-keep-isnt-in-an-app-store).
 
 Model providers and distribution services have their own access requirements, terms and capabilities. Keeping the application and your authored Figures portable gives you options when those change.
 
@@ -45,6 +45,23 @@ Parents and guardians are responsible for supervising their children's access to
 SandersTek would rather withdraw its official distribution from a jurisdiction, including California or New York, than accept requirements incompatible with the project's design or assume obligations it is unwilling to undertake. This is a distribution policy, not a claim of exemption from applicable law.
 
 Keep currently has no mandatory location checks, geographic access gate, or remote kill switch. No such machinery is being introduced by this policy. Official distribution restrictions, if necessary, would be considered separately from the operation of installed copies and independently distributed versions.
+
+## Why Keep isn’t in an app store
+
+> **Israel:** "Both are out, and I'm not paying rent for an MS cert."
+
+**AI:** In December 2026 we read Google Play’s and the Microsoft Store’s rules against Keep as it ships. Keep passes neither, and Israel won’t build a second Keep that does. Three decisions came out of it.
+
+**Keep is not on Google Play.**
+
+- Google requires every AI chat app to carry "in-app user reporting or flagging features that allow users to report or flag offensive content to developers without needing to exit the app". SandersTek runs no service that could receive a report, and your conversations reaching us is the thing Keep is built to prevent. [AI-Generated Content policy](https://support.google.com/googleplay/android-developer/answer/13985936?hl=en)
+- Google doesn’t allow "apps that contain or promote sexual content", and its examples name "generative AI applications primarily intended to be sexually gratifying". Keep ships After Dark, an explicit narration style we wrote ourselves. A Keep that passed review would be a tamer Keep than the one on this page. [Inappropriate Content policy](https://support.google.com/googleplay/android-developer/answer/9878810?hl=en) · [Google’s examples](https://support.google.com/googleplay/android-developer/answer/14094294?hl=en)
+
+**Keep is not on the Microsoft Store.** Microsoft says the same in fewer words. A product "must not contain or display content that a reasonable person would consider pornographic or sexually explicit", AI replies included, and it must "provide a means for users to report inappropriate content to the developer". [Microsoft Store Policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies), sections 11.7 and 11.16
+
+**Keep’s Windows build carries no Microsoft-trusted signature.** A certificate from an authority Windows trusts is sold by the month or the year, and it has to be renewed for as long as you ship. The only free Microsoft signature comes with a Store listing. SandersTek signs the Windows ZIP with its own key instead, and the installer checks that signature before it installs anything. The cost is real. A PC with Smart App Control turned on won’t run Keep.
+
+So the builds on this page are the only official ones. An app called Keep in either store isn’t ours. The Windows, Android and Ubuntu installs below come straight from this repository.
 
 ## Current version
 
