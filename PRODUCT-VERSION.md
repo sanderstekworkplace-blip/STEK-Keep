@@ -1,6 +1,13 @@
-# Keep — RC 1.0.5
+# Keep — RC 1.0.6
 
 ## Changes
+
+- A Figure's Actor prompt now shows the reply form with one example instead of a list of formatting rules. With the rules, a reasoning model often wrote its whole reply inside its reasoning and ended the turn with nothing to show. What If rooms keep their rules.
+- When a model reasons and then ends without writing a reply, the room error says that.
+
+**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
+
+## RC 1.0.5
 
 - While a reply is on its way, the send button becomes Stop and Esc does the same. Your message stays in the chat, so you can change the Actor model and retry. Stopping a regeneration leaves the saved reply in place.
 - A reply you are waiting for goes ahead of work Keep starts by itself. When your account has no free request, a background recollection gives up its place and runs after a later reply.

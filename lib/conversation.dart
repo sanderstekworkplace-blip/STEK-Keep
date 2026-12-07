@@ -447,7 +447,18 @@ String visibleContent(String content, Inference evidence) {
   }
   final visible = body.trim();
   if (visible.isEmpty) {
-    throw const FormatException('The provider returned no visible dialogue.');
+    // A reasoning model can finish its turn without leaving its reasoning.
+    // Say so: the reply is not hidden anywhere Keep could show it.
+    final details = evidence.usage?['completion_tokens_details'];
+    final reasoned =
+        details is Map &&
+        details['reasoning_tokens'] is int &&
+        details['reasoning_tokens'] > 0;
+    throw FormatException(
+      reasoned
+          ? 'The model reasoned and then ended without writing a reply. Regenerate. See Last Request.'
+          : 'The provider returned no visible dialogue.',
+    );
   }
   if (body != visible) evidence.changes.add('Trimmed outer whitespace.');
   return evidence._formatReply(visible);

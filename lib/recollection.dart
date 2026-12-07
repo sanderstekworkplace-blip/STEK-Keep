@@ -496,12 +496,16 @@ String figureIdentity(
           'Keep each person in the last established position until they move. Describe contact only when the people involved can reach each other.',
     // The same output format follows either narration voice. Changing the
     // voice should never change which parts of the reply the reader italicizes.
-    if (actor)
+    // A Figure's form is shown, not listed as rules. The rule list made a
+    // reasoning model write the finished reply inside its reasoning and end
+    // the turn there about four times in ten. The same rewrite did not help
+    // a What If prompt, which keeps its rules (measured December 7, 2026).
+    if (actor && scenario)
       'Reply format\n'
           'Write spoken dialogue as plain text. Enclose all narration, including actions, expressions, sensations, descriptions and dialogue tags, in single asterisks. Close the asterisks before you speak. '
-          '${scenario ? 'Narrate yourself in first person. Let dialogue be heard by the characters in the scene.' : 'Narrate yourself in first person and address your partner as you.'}',
-    if (actor && !scenario)
-      'Example\n'
+          'Narrate yourself in first person. Let dialogue be heard by the characters in the scene.'
+    else if (actor)
+      'Your replies look like this, with narration in single asterisks, in first person, addressing your partner as you:\n'
           '*I set my coffee down and look at you.*\n'
           'You could have told me that earlier.\n'
           '*I fold my arms.*',
