@@ -48,7 +48,7 @@ Keep currently has no mandatory location checks, geographic access gate, or remo
 
 ## Why Keep isn’t in an app store
 
-> **Israel:** "Both are out, and I'm not paying rent for an MS cert."
+> **Israel:** "Brussels, Google, and Microsoft don't get a say on how I build my app. I said I'd rather pull it from a publisher than change what Keep is; I meant it."
 
 **AI:** In December 2026 we read Google Play’s and the Microsoft Store’s rules against Keep as it ships. Keep passes neither, and Israel won’t build a second Keep that does. Three decisions came out of it.
 
@@ -59,7 +59,7 @@ Keep currently has no mandatory location checks, geographic access gate, or remo
 
 **Keep is not on the Microsoft Store.** Microsoft says the same in fewer words. A product "must not contain or display content that a reasonable person would consider pornographic or sexually explicit", AI replies included, and it must "provide a means for users to report inappropriate content to the developer". [Microsoft Store Policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies), sections 11.7 and 11.16
 
-**Keep’s Windows build carries no Microsoft-trusted signature.** A certificate from an authority Windows trusts is sold by the month or the year, and it has to be renewed for as long as you ship. The only free Microsoft signature comes with a Store listing. SandersTek signs the Windows ZIP with its own key instead, and the installer checks that signature before it installs anything. The cost is real. A PC with Smart App Control turned on won’t run Keep.
+**Keep’s Windows build carries no Microsoft-trusted signature.** A certificate from an authority Windows trusts is sold by the month or the year, and it has to be renewed for as long as you ship. The only free Microsoft signature comes with a Store listing. Israel’s ruling was "I'm not paying rent for an MS cert." SandersTek signs the Windows ZIP with its own key instead, and the installer checks that signature before it installs anything. The cost is real. A PC with Smart App Control turned on won’t run Keep.
 
 So the builds on this page are the only official ones. An app called Keep in either store isn’t ours. The Windows, Android and Ubuntu installs below come straight from this repository.
 
