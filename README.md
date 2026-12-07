@@ -6,7 +6,9 @@ SandersTek is one human, Israel Sanders, and a collection of AI workers. Israel 
 
 ![Keep on Windows with Ms. Keep Bimbo’s portrait beside a conversation about whether she counted the last two reps.](docs/media/windows-room-ms-keep-bimbo.webp)
 
-Ms. Keep Bimbo counted the reps. She also has notes. This Windows room and the Android room below use fictional Figures and dialogue written for the screenshots.
+![Keep on Windows with Mr. Keep Himbo’s portrait beside a conversation about which of two coffees is his.](docs/media/windows-room-mr-keep-himbo.webp)
+
+Ms. Keep Bimbo counted the reps. She also has notes. Mr. Keep Himbo found a heart on his coffee cup and has accepted it as his name. These Windows rooms and the Android screens below use fictional Figures and dialogue written for the screenshots.
 
 ## Who controls your companion?
 
@@ -73,6 +75,21 @@ On Android, here’s Mr. Keep Himbo trying to identify his coffee. Open his **Id
 
 <a href="docs/media/android-room-mr-keep-himbo.webp"><img src="docs/media/android-room-mr-keep-himbo.webp" width="300" alt="Android conversation with Mr. Keep Himbo puzzling over the heart on his coffee cup."></a>
 <a href="docs/media/android-figure-editor.webp"><img src="docs/media/android-figure-editor.webp" width="300" alt="The Android Figure editor with the lifeguard’s portrait, identity, habits and relationship to the player."></a>
+
+### Settings and Room tools
+
+**Room tools** reaches every other screen. Press **Ctrl+K** on Windows, or tap the menu beside the Figure’s name on a phone. Pick a group, or search for a tool or a Figure.
+
+![Room tools open over Mr. Keep Himbo’s room on Windows, with a search field and groups for Conversation, Figure editor, Memory & diary, Figures, Your profile, Settings and Vault & sync.](docs/media/windows-room-tools.webp)
+
+**Settings** holds your profile, five color schemes, portrait layout, reply language, quiet hours and your models and providers.
+
+![Windows Settings showing Your profile, the Keep, Fuji, Robot, Electric Sheep and Voldemort color schemes, portrait placement and size, reply language, the After Dark prompt, Wandering Thoughts, quiet hours and the Actor and Director model rows.](docs/media/windows-settings.webp)
+
+**Providers** starts empty. Keep picks no provider or model for you. **Device sync** talks only to a Firebase project you supply.
+
+<a href="docs/media/android-providers.webp"><img src="docs/media/android-providers.webp" width="300" align="top" alt="The Android Providers dialog with Import Provider Configuration, Export Provider Template and Add custom endpoint."></a>
+<a href="docs/media/android-device-sync.webp"><img src="docs/media/android-device-sync.webp" width="300" align="top" alt="The Android Device sync screen with Use your Firebase project, Create synced vault, Scan pairing QR, Open QR image, a Pairing invitation field, Request access and Recover with offline code."></a>
 
 ## Getting started
 
