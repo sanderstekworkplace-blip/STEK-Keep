@@ -75,7 +75,13 @@ On a Samsung Galaxy, turn off Auto Blocker first. [Every step for all three rout
 
 ### Desktop Linux
 
-- **Ubuntu.** We made the damn `.deb`. Install it on Ubuntu 24.04 x86-64 and open **Keep** from the app menu. [Download the Ubuntu package](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.4/Keep-RC-1.0.4-Ubuntu-amd64.deb).
+- **Ubuntu.** We made the damn `.deb`. On Ubuntu 24.04 x86-64, paste this line into a terminal, then open **Keep** from the app menu.
+
+  ```sh
+  wget -qO- https://github.com/sanderstekworkplace-blip/STEK-Keep/raw/main/Install-Ubuntu.sh | sh
+  ```
+
+  It downloads the package, checks it against its published checksum and hands it to `apt`. [Download the package yourself](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.4/Keep-RC-1.0.4-Ubuntu-amd64.deb).
 - **Fedora.** Take that same `.deb`, feed it to `alien`, and out comes an RPM. You get to see how it likes your Fedora install.
 - **Arch.** Here's the source. We considered saving you an afternoon, then remembered you masochists picked Arch on purpose.
 

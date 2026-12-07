@@ -2,7 +2,15 @@
 
 ## Ubuntu 24.04 x86-64 on Wayland
 
-Download the `.deb` and its checksum into the same directory. From that directory, run the following commands, then open **Keep** from your app menu. The terminal launcher is `sanderstek-keep`. [Ubuntu package](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.4/Keep-RC-1.0.4-Ubuntu-amd64.deb) · [SHA-256 checksum](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.4/Keep-RC-1.0.4-Ubuntu-amd64.deb.sha256).
+Paste this line into a terminal, then open **Keep** from your app menu. The terminal launcher is `sanderstek-keep`.
+
+```sh
+wget -qO- https://github.com/sanderstekworkplace-blip/STEK-Keep/raw/main/Install-Ubuntu.sh | sh
+```
+
+The [installer](../Install-Ubuntu.sh) downloads the current release’s `.deb` and its published SHA-256 checksum, checks one against the other and hands the package to `apt`, which asks for your password. Run it again to update. Add `-s -- 1.0.4` after `sh` to name a release.
+
+To do the same by hand, download the [Ubuntu package](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.4/Keep-RC-1.0.4-Ubuntu-amd64.deb) and its [SHA-256 checksum](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.4/Keep-RC-1.0.4-Ubuntu-amd64.deb.sha256) into one directory and run
 
 ```sh
 sha256sum -c Keep-RC-1.0.4-Ubuntu-amd64.deb.sha256 &&
