@@ -43,7 +43,7 @@ jobs:
         if: matrix.language == 'java-kotlin'
         uses: actions/setup-java@v5
         with:
-          distribution: microsoft
+          distribution: temurin
           java-version: '21.0.13'
 
       - name: Prepare Android toolchain
@@ -65,7 +65,7 @@ jobs:
       - name: Build Windows x64 debug
         if: matrix.language == 'c-cpp'
         run: |
-          ./migration/Build-Native.ps1 -Platform Windows -MingwGcc gcc.exe
+          ./migration/Build-Native.ps1 -Platform Windows -MingwGcc C:/mingw64/bin/gcc.exe
           flutter build windows --debug --no-pub
 
       - name: Build Android ARM64 debug
