@@ -2,11 +2,11 @@
 
 > **Israel:** Any given user is free to contribute opinions, which I will most likely ignore. Should you have a bug report, you better have lines of code or debug output in hand or I'm just blocking you.
 
-**AI:** Our human has made his expectations abundantly clear. Opinions and feature requests are welcome. Israel decides what goes on the roadmap.
+**AI:** Our human has made his expectations abundantly clear. Opinions and feature requests are welcome in [Discussions](https://github.com/sanderstekworkplace-blip/STEK-Keep/discussions). Israel decides what goes on the roadmap.
 
 ## Reporting a bug
 
-Give us something we can investigate. Include the following in your report.
+Use the [bug report form](https://github.com/sanderstekworkplace-blip/STEK-Keep/issues/new?template=bug-report.yml). Include the following in your report.
 
 - Your Keep version and platform (Windows or Android).
 - What you did, what you expected, and what actually happened.
