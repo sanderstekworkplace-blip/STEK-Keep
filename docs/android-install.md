@@ -33,7 +33,7 @@ Google’s developer verification does not apply to ADB, and there is no waiting
 5. Download the APK to the computer, open a terminal in that folder and run the command below with the file name you downloaded.
 
 ```sh
-adb install -r Keep-RC-1.0.9-Android-arm64.apk
+adb install -r Keep-RC-1.0.10-Android-arm64.apk
 ```
 
 `Success` means Keep is installed. You can turn **USB debugging** off again afterward.

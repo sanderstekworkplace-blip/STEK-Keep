@@ -1,10 +1,17 @@
-# Keep — RC 1.0.9
+# Keep — RC 1.0.10
 
 ## Changes
 
-- The Desktop portrait crop has a shape: **Original**, **Tall** (2:3), **Medium** (4:5) or **Square**. Before, a crop always had the photo's own shape, so a wide photo beside the conversation stayed short and left the column under it empty unless the portrait was dragged wider, which took the room from the chat. A Tall crop fills that column from top to bottom at the Balanced size in a 16:9 window. Saved crops are unchanged and open as Original.
+- A box that asks for one thing opens with the cursor in its field: **Regenerate**, **Revise**, **Edit reply**, a What If premise, a scene direction and the other single-field editors. Before, the field had to be clicked or tapped first. On a phone the keyboard opens with the box.
+- In the boxes that send a turn, the draft's keys now send: **Enter** on Windows, **Ctrl+Enter** with any keyboard, and **Shift+Enter** for a new line. Before, Enter only added a line. Editors that hold longer text, such as the After Dark prompt, keep Enter for a new line.
+- A reply with a dropped or misplaced asterisk reads the way it was meant. Narration with no closing asterisk runs to the end of its line, and narration with no opening one starts at the beginning of its line. A stray space inside the asterisks, a missing space after them and emphasis inside narration are read as well. Before, each of these showed the asterisks as typed and lost the narration. An asterisk between spaces or inside a word stays as written.
+- When a model puts a whole paragraph inside narration asterisks, speech and all, the words in quotation marks read as speech. Before, the whole reply showed as narration.
 
 **Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
+
+## RC 1.0.9
+
+- The Desktop portrait crop has a shape: **Original**, **Tall** (2:3), **Medium** (4:5) or **Square**. Before, a crop always had the photo's own shape, so a wide photo beside the conversation stayed short and left the column under it empty unless the portrait was dragged wider, which took the room from the chat. A Tall crop fills that column from top to bottom at the Balanced size in a 16:9 window. Saved crops are unchanged and open as Original.
 
 ## RC 1.0.8
 

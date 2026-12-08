@@ -1,5 +1,7 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'appearance.dart';
+import 'keyboard_shortcuts.dart';
 
 // Match complete authored constructs. Ranges refer to the original UTF-16 text.
 final _tokens = RegExp(
@@ -87,6 +89,11 @@ class PromptInput extends StatefulWidget {
   final int minLines, maxLines;
   final InputDecoration? decoration;
   final ValueChanged<String> onChanged;
+  final bool autofocus;
+
+  /// Sends the dialog with the key that sends the room draft. Enter never
+  /// reaches the field then, so it cannot also add a line to the text sent.
+  final VoidCallback? onSend;
   const PromptInput({
     super.key,
     required this.initialValue,
@@ -94,6 +101,8 @@ class PromptInput extends StatefulWidget {
     required this.minLines,
     required this.maxLines,
     this.decoration,
+    this.autofocus = false,
+    this.onSend,
   });
   @override
   State<PromptInput> createState() => _PromptInputState();
@@ -108,12 +117,29 @@ class _PromptInputState extends State<PromptInput> {
   }
 
   @override
-  Widget build(BuildContext context) => TextField(
-    controller: words,
-    style: userWriting,
-    decoration: widget.decoration ?? const InputDecoration(),
-    minLines: widget.minLines,
-    maxLines: widget.maxLines,
-    onChanged: widget.onChanged,
-  );
+  Widget build(BuildContext context) {
+    final field = TextField(
+      controller: words,
+      autofocus: widget.autofocus,
+      style: userWriting,
+      decoration: widget.decoration ?? const InputDecoration(),
+      minLines: widget.minLines,
+      maxLines: widget.maxLines,
+      onChanged: widget.onChanged,
+    );
+    final send = widget.onSend;
+    if (send == null) return field;
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: (_, event) {
+        // An input method finishes its own text with Enter.
+        if (!words.value.composing.isCollapsed || !sendsDraft(event)) {
+          return KeyEventResult.ignored;
+        }
+        if (event is KeyDownEvent) send();
+        return KeyEventResult.handled;
+      },
+      child: field,
+    );
+  }
 }

@@ -1218,10 +1218,6 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
     }
   }
 
-  static final _enter = {
-    LogicalKeyboardKey.enter,
-    LogicalKeyboardKey.numpadEnter,
-  };
   // The draft controller outlives layout changes. Keep the composer identity
   // stable when the keyboard changes viewport height or the portrait moves;
   // the focus-loss regression was fixed in cb91533. Enter and the Send button
@@ -1366,15 +1362,7 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
                         if (event is KeyDownEvent) toggleMode();
                         return KeyEventResult.handled;
                       }
-                      if (!_enter.contains(event.logicalKey)) {
-                        return KeyEventResult.ignored;
-                      }
-                      if (keyboard.isShiftPressed ||
-                          keyboard.isAltPressed ||
-                          keyboard.isMetaPressed ||
-                          (!keyboard.isControlPressed && !Platform.isWindows)) {
-                        return KeyEventResult.ignored;
-                      }
+                      if (!sendsDraft(event)) return KeyEventResult.ignored;
                       if (event is KeyDownEvent) submit();
                       return KeyEventResult.handled;
                     },

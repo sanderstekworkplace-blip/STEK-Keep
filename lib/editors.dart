@@ -126,6 +126,9 @@ Future<String?> editPrompt(
   maxLines: maxLines,
   width: restoreDefault == null ? 420 : 640,
   prompt: true,
+  // A prompt with a default to restore is long authored text, where Enter
+  // starts a new line. The others are one thing to type and send.
+  enterSends: restoreDefault == null,
   restoreDefault: restoreDefault,
 );
 

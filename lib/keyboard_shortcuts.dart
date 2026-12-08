@@ -1,5 +1,24 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+
+/// Whether this key sends the text being written: Enter on Windows and
+/// Ctrl+Enter everywhere. Shift, Alt and the Windows key leave Enter to the
+/// field, so Shift+Enter starts a new line. The room draft and the one-field
+/// dialogs share this rule. An Android keyboard can deliver its own Enter as a
+/// key event, which is why plain Enter sends on Windows only.
+bool sendsDraft(KeyEvent event) {
+  if (event.logicalKey != LogicalKeyboardKey.enter &&
+      event.logicalKey != LogicalKeyboardKey.numpadEnter) {
+    return false;
+  }
+  final keyboard = HardwareKeyboard.instance;
+  return !keyboard.isShiftPressed &&
+      !keyboard.isAltPressed &&
+      !keyboard.isMetaPressed &&
+      (keyboard.isControlPressed || Platform.isWindows);
+}
 
 /// Help draws the same keys used by the room, editors and navigation.
 enum KeepShortcut {

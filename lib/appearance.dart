@@ -469,7 +469,10 @@ Future<T?> editDraft<T>(
 
 /// One multi-line text editor. [accept] returns the dialog result, null to
 /// keep editing, or throws to show why the text cannot be accepted. [extra]
-/// actions close with a fixed result.
+/// actions close with a fixed result. The field is the only thing to type
+/// in, so it opens with the cursor in it. [enterSends] accepts a prompt with
+/// the key that sends the room draft; leave it off where the text is a list
+/// or a long prompt and Enter has to stay a new line.
 Future<T?> editText<T>(
   BuildContext context,
   String title,
@@ -485,10 +488,12 @@ Future<T?> editText<T>(
   double? width,
   Map<String, T> extra = const {},
   bool prompt = false,
+  bool enterSends = false,
   bool secret = false,
   String? restoreDefault,
   String? identifier = 'keep.editor.text',
 }) {
+  assert(prompt || !enterSends);
   var text = initial;
   var revision = 0;
   final decoration = InputDecoration(labelText: label, hintText: hint);
@@ -513,9 +518,12 @@ Future<T?> editText<T>(
                 minLines: minLines,
                 maxLines: maxLines,
                 decoration: decoration,
+                autofocus: true,
+                onSend: enterSends ? submit : null,
               )
             : TextFormField(
                 initialValue: initial,
+                autofocus: true,
                 obscureText: secret,
                 autocorrect: !secret,
                 enableSuggestions: !secret,
