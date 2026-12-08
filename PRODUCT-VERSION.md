@@ -1,13 +1,17 @@
-# Keep — RC 1.0.8
+# Keep — RC 1.0.9
 
 ## Changes
+
+- The Desktop portrait crop has a shape: **Original**, **Tall** (2:3), **Medium** (4:5) or **Square**. Before, a crop always had the photo's own shape, so a wide photo beside the conversation stayed short and left the column under it empty unless the portrait was dragged wider, which took the room from the chat. A Tall crop fills that column from top to bottom at the Balanced size in a 16:9 window. Saved crops are unchanged and open as Original.
+
+**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
+
+## RC 1.0.8
 
 - Keep reads image support from more model lists. A provider file, now version 2, can point at a setting nested inside a model's entry, or at a list the provider publishes that holds an exact word such as `image`. Before, only a plain yes or no on the entry could be read, so on OpenRouter **Model accepts images** always started off. Version 1 files work as before.
 - Keep turns image input on by itself only when the provider's own list says the model takes images. It does not read a model's name or description, and a model the list says nothing about stays off until you turn it on.
 - The repository includes an [OpenRouter provider file](docs/openrouter.keep-provider.json) with the image mapping. Import it over an existing OpenRouter connection to keep the credential, limits and permissive hosts. A model you already saved keeps its saved image setting.
 - The provider template exported from Providers is version 2 and tells the researcher how to map image input.
-
-**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
 
 ## RC 1.0.7
 

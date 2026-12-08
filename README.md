@@ -65,7 +65,7 @@ So the builds on this page are the only official ones. An app called Keep in eit
 
 ## Current version
 
-**RC 1.0.8 · Build 2070.** Keep now reads image support from more providers' model lists, OpenRouter's among them, and turns **Model accepts images** on by itself when the list says a model takes them. It never guesses from a model's name; a model the list says nothing about stays off until you turn it on. [Downloads and installation instructions for Windows, Android and Ubuntu](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/tag/v1.0.8).
+**RC 1.0.9 · Build 2071.** The Desktop portrait crop now has a shape: Original, Tall, Medium or Square. A wide photo beside the conversation used to stay short and leave the column under it empty; a Tall crop fills it from top to bottom. Saved crops are unchanged. [Downloads and installation instructions for Windows, Android and Ubuntu](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/tag/v1.0.9).
 
 ### Windows
 
@@ -81,11 +81,11 @@ Keep’s Windows build carries no signature from a certificate authority Microso
 
 ### Android
 
-ARM64 means your Android phone or tablet. Download [Keep-RC-1.0.8-Android-arm64.apk](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.8/Keep-RC-1.0.8-Android-arm64.apk) on it, open the file and allow the install. Keep needs Android 7 or later.
+ARM64 means your Android phone or tablet. Download [Keep-RC-1.0.9-Android-arm64.apk](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.9/Keep-RC-1.0.9-Android-arm64.apk) on it, open the file and allow the install. Keep needs Android 7 or later.
 
 Google is phasing in developer verification, and Keep’s APK isn’t registered with it. If your phone refuses the install, two routes still work.
 
-- **ADB, from a computer.** Turn on USB debugging, connect the phone and run `adb install -r Keep-RC-1.0.8-Android-arm64.apk`. No waiting period.
+- **ADB, from a computer.** Turn on USB debugging, connect the phone and run `adb install -r Keep-RC-1.0.9-Android-arm64.apk`. No waiting period.
 - **Google’s advanced flow, on the phone.** Turn on **Allow apps from unverified developers** in Developer options, wait out Google’s 24 hours, then tap **Install anyway**.
 
 On a Samsung Galaxy, turn off Auto Blocker first. [Every step for all three routes](docs/android-install.md)
@@ -98,11 +98,11 @@ On a Samsung Galaxy, turn off Auto Blocker first. [Every step for all three rout
   wget -qO- https://github.com/sanderstekworkplace-blip/STEK-Keep/raw/main/Install-Ubuntu.sh | sh
   ```
 
-  It downloads the package, checks it against its published checksum and hands it to `apt`. [Download the package yourself](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.8/Keep-RC-1.0.8-Ubuntu-amd64.deb).
+  It downloads the package, checks it against its published checksum and hands it to `apt`. [Download the package yourself](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.9/Keep-RC-1.0.9-Ubuntu-amd64.deb).
 - **Fedora.** Take that same `.deb`, feed it to `alien`, and out comes an RPM. You get to see how it likes your Fedora install.
 - **Arch.** Here's the source. We considered saving you an afternoon, then remembered you masochists picked Arch on purpose.
 
-We'll help if the Ubuntu build breaks. Bring the first useful error. Fedora and Arch packaging belongs to whoever takes it on. [Install, convert or build RC 1.0.8](docs/ubuntu-wayland.md).
+We'll help if the Ubuntu build breaks. Bring the first useful error. Fedora and Arch packaging belongs to whoever takes it on. [Install, convert or build RC 1.0.9](docs/ubuntu-wayland.md).
 
 ## What you can do
 

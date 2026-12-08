@@ -45,6 +45,64 @@ Widget positionPortrait(Widget photo, Size viewport, Rect crop) {
   );
 }
 
+// A wide photo beside the conversation is short and leaves the column under it
+// empty. A shape narrower than the photo lets the Desktop crop fill that height.
+// Tall is the shape of the side column at the Balanced size in a 16:9 window.
+enum CropShape {
+  original('Original', 0),
+  tall('Tall', 2 / 3),
+  medium('Medium', 4 / 5),
+  square('Square', 1);
+
+  final String label;
+  final double aspect;
+  const CropShape(this.label, this.aspect);
+}
+
+bool _sameShape(double a, double b) => (a / b - 1).abs() < .002;
+
+// A shape equal to the photo's own is Original, not a second choice.
+List<CropShape> cropShapes(Size source) => [
+  for (final shape in CropShape.values)
+    if (shape == CropShape.original ||
+        !_sameShape(shape.aspect, source.aspectRatio))
+      shape,
+];
+
+// Null for a crop saved in a shape that is no longer offered.
+CropShape? cropShape(Size source, Rect crop) {
+  final aspect = source.aspectRatio * crop.width / crop.height;
+  for (final shape in cropShapes(source)) {
+    if (_sameShape(
+      aspect,
+      shape.aspect > 0 ? shape.aspect : source.aspectRatio,
+    )) {
+      return shape;
+    }
+  }
+  return null;
+}
+
+// The largest rectangle of this shape inside the photo. It stays on what the
+// crop already showed. From the whole photo it takes the framing Keep gives an
+// uncropped portrait.
+Rect shapedCrop(Size source, Rect crop, CropShape shape) {
+  if (shape == CropShape.original) return fullPortrait;
+  final relative = shape.aspect / source.aspectRatio;
+  final size = relative < 1 ? Size(relative, 1) : Size(1, 1 / relative);
+  if (crop == fullPortrait) {
+    return portraitAlignment.inscribe(size, fullPortrait);
+  }
+  final left = (crop.center.dx - size.width / 2).clamp(0.0, 1 - size.width);
+  final top = (crop.center.dy - size.height / 2).clamp(0.0, 1 - size.height);
+  return Rect.fromLTRB(
+    left,
+    top,
+    math.min(1.0, left + size.width),
+    math.min(1.0, top + size.height),
+  );
+}
+
 Future<Map<PortraitVariant, Rect>?> editPortraitCrop(
   BuildContext context,
   Uint8List bytes,
@@ -213,6 +271,17 @@ class _CropPageState extends State<_CropPage> {
       (v) => setState(() => variant = v),
       alignment: landscapePhone ? WrapAlignment.start : WrapAlignment.center,
     );
+    final shapes = variant != PortraitVariant.desktop
+        ? null
+        : choiceBand<CropShape?>(
+            cropShapes(widget.source),
+            cropShape(widget.source, visible),
+            (s) => s!.label,
+            (s) => change(shapedCrop(widget.source, visible, s!)),
+            alignment: landscapePhone
+                ? WrapAlignment.start
+                : WrapAlignment.center,
+          );
     final actions = Wrap(
       spacing: 8,
       runSpacing: 4,
@@ -267,6 +336,10 @@ class _CropPageState extends State<_CropPage> {
                           ],
                         ),
                         variants,
+                        if (shapes != null) ...[
+                          const SizedBox(height: controlGap),
+                          shapes,
+                        ],
                         const SizedBox(height: controlGap),
                         actions,
                       ],
@@ -281,6 +354,11 @@ class _CropPageState extends State<_CropPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: variants,
                   ),
+                  if (shapes != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: shapes,
+                    ),
                   canvas,
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
