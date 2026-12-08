@@ -1,12 +1,19 @@
-# Keep — RC 1.0.7
+# Keep — RC 1.0.8
 
 ## Changes
+
+- Keep reads image support from more model lists. A provider file, now version 2, can point at a setting nested inside a model's entry, or at a list the provider publishes that holds an exact word such as `image`. Before, only a plain yes or no on the entry could be read, so on OpenRouter **Model accepts images** always started off. Version 1 files work as before.
+- Keep turns image input on by itself only when the provider's own list says the model takes images. It does not read a model's name or description, and a model the list says nothing about stays off until you turn it on.
+- The repository includes an [OpenRouter provider file](docs/openrouter.keep-provider.json) with the image mapping. Import it over an existing OpenRouter connection to keep the credential, limits and permissive hosts. A model you already saved keeps its saved image setting.
+- The provider template exported from Providers is version 2 and tells the researcher how to map image input.
+
+**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
+
+## RC 1.0.7
 
 - A provider connection has a **Permissive** switch. Keep cannot tell which service writes adult fiction without refusing, so the owner says. Keep shows the note beside the provider's name where a model is chosen. The request does not change.
 - On OpenRouter the switch is **Permissive hosts only**, with the serving hosts to choose from. Keep then sends requests only to the chosen hosts and lists only the models they serve. A model none of them serves is refused before anything is sent. The hosts offered are the ones in Keep's reviewed offers, so the choice narrows where a turn can go and never widens it. With the switch off, requests are the same as in RC 1.0.6.
 - The Ubuntu installer refreshes the package lists before it installs, so a machine with stale lists no longer fails on a missing dependency.
-
-**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
 
 ## RC 1.0.6
 

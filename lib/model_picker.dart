@@ -136,7 +136,7 @@ class _ProvidersState extends State<ProvidersDialog>
               task(
                 'Exporting provider template',
                 () async => _export(
-                  'Keep-provider-research-v1.txt',
+                  'Keep-provider-research-v2.txt',
                   await rootBundle.loadString('assets/provider-research.txt'),
                   _templateType,
                 ),

@@ -1,0 +1,44 @@
+{
+  "version": 2,
+  "id": "openrouter",
+  "name": "OpenRouter",
+  "researched": "2026-12-08",
+  "sources": [
+    "https://openrouter.ai/docs/api/api-reference/chat/create-a-chat-completion",
+    "https://openrouter.ai/docs/api/api-reference/models/list-all-models-and-their-properties",
+    "https://openrouter.ai/api/v1/models",
+    "https://openrouter.ai/docs/client-sdks/python/api-reference/chat",
+    "https://learn.openrouter.ai/courses/first-request/stream-it",
+    "https://openrouter.ai/docs/guides/best-practices/prompt-caching",
+    "https://openrouter.ai/pricing",
+    "https://openrouter.ai/collections/free-models/",
+    "https://learn.openrouter.ai/courses/control-routing/provider-selection",
+    "https://openrouter.ai/blog/insights/ai-data-residency/"
+  ],
+  "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+  "protocol": "chat-completions",
+  "auth": "bearer",
+  "parameters": ["temperature", "max_completion_tokens"],
+  "stream": "sse-usage",
+  "discovery": {
+    "path": "/api/v1/models",
+    "auth": "none",
+    "rows": "data",
+    "id": "id",
+    "context": "context_length",
+    "vision": {"field": "architecture.input_modalities", "has": "image"}
+  },
+  "reasoning": {
+    "field": "reasoning_effort",
+    "values": ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+  },
+  "plans": [
+    {"name": "Free"},
+    {"name": "Standard"},
+    {"name": "Business"},
+    {"name": "Enterprise"}
+  ],
+  "billing": "metered",
+  "cache": "automatic",
+  "notes": "Model and serving endpoint determine context, completion limits, supported parameters and reasoning efforts; the listed effort values are API-wide, not universal per model. Image input is read from architecture.input_modalities, which OpenRouter publishes per model and not per serving host. On 2026-12-08 a request with an image to a model without image input was refused with HTTP 404, No endpoints found that support image input. Upstream automatic prompt caching is model-dependent; some models require explicit cache controls not represented by this format. No fixed account concurrency or combined context limit verified. Free variants have separate request quotas; paid usage is metered at model/provider rates with applicable platform fees. Reasoning metadata is not mapped. No compatible flat public status or hourly usage mapping verified. Catalog inclusion does not establish eligibility under Keep's routing constraints. No routerHosts overrides supplied; Keep's built-in reviewed offers apply."
+}

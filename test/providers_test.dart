@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keep/providers.dart';
 import 'package:keep/router_offers.dart';
@@ -182,6 +184,225 @@ void main() {
     expect(on.label, 'Lab · permissive hosts');
     expect(marked.label, 'Lab · permissive');
     expect(ProviderAccount(direct, 'k', null, null).label, 'Lab');
+  });
+
+  group('catalog capabilities', () {
+    Map<String, dynamic> file(int version, Map<String, Object?> discovery) => {
+      'version': version,
+      'id': 'lab',
+      'name': 'Lab',
+      'endpoint': _direct,
+      'researched': '2026-12-08',
+      'sources': ['https://example.com/docs'],
+      'protocol': 'chat-completions',
+      'auth': 'bearer',
+      'stream': 'sse',
+      'parameters': ['max_tokens'],
+      'discovery': {
+        'path': '/v1/models',
+        'auth': 'none',
+        'id': 'id',
+        ...discovery,
+      },
+    };
+    const listed = {'field': 'architecture.input_modalities', 'has': 'image'};
+
+    // Rows cut down from the public catalogs as they answered on 2026-12-08.
+    test('a boolean property is read as the provider states it', () {
+      expect(catalogCapability({'vlm': true}, 'vlm'), true);
+      expect(catalogCapability({'vlm': false}, 'vlm'), false);
+    });
+
+    test('a nested boolean is read through its path', () {
+      const venice = {
+        'model_spec': {
+          'capabilities': {'supportsVision': true, 'supportsReasoning': false},
+        },
+      };
+      const path = 'model_spec.capabilities.supportsVision';
+      expect(catalogCapability(venice, path), true);
+      expect(
+        catalogCapability(venice, 'model_spec.capabilities.supportsReasoning'),
+        false,
+      );
+      expect(
+        catalogCapability({
+          'capabilities': {'vision': true},
+        }, 'capabilities.vision'),
+        true,
+      );
+    });
+
+    test('a list states the capability only by the exact word', () {
+      const vision = {
+        'architecture': {
+          'modality': 'text+image+video->text',
+          'input_modalities': ['text', 'image', 'video'],
+        },
+      };
+      const text = {
+        'architecture': {
+          'modality': 'text->text',
+          'input_modalities': ['text'],
+        },
+      };
+      expect(catalogCapability(vision, listed), true);
+      expect(catalogCapability(text, listed), false);
+      expect(
+        catalogCapability(
+          {
+            'input_modalities': ['text', 'image'],
+          },
+          {'field': 'input_modalities', 'has': 'image'},
+        ),
+        true,
+      );
+      const tags = {
+        'metadata': {
+          'tags': ['chat', 'vlm', 'vision', 'reasoning_effort'],
+        },
+      };
+      expect(
+        catalogCapability(tags, {'field': 'metadata.tags', 'has': 'vision'}),
+        true,
+      );
+      // Another spelling, another case or a longer word is not the word.
+      for (final other in ['Image', 'images', 'image_generation', 'vis']) {
+        expect(
+          catalogCapability(
+            {
+              'input_modalities': ['text', other],
+            },
+            {'field': 'input_modalities', 'has': 'image'},
+          ),
+          false,
+        );
+      }
+    });
+
+    test('anything else leaves the capability unknown', () {
+      const described = {
+        'id': 'lab/sees-vl',
+        'name': 'Vision model',
+        'description': 'Accepts text and images.',
+        'vlm': 'true',
+        'modality': 'text+image->text',
+        'architecture': {'input_modalities': 'text,image'},
+        'mixed': ['image', 1],
+      };
+      expect(catalogCapability(described, 'vlm'), isNull);
+      expect(catalogCapability(described, 'missing'), isNull);
+      expect(catalogCapability(described, 'name.length'), isNull);
+      expect(catalogCapability(described, null), isNull);
+      expect(catalogCapability(described, listed), isNull);
+      expect(
+        catalogCapability(described, {'field': 'modality', 'has': 'image'}),
+        isNull,
+      );
+      expect(
+        catalogCapability(described, {'field': 'mixed', 'has': 'image'}),
+        isNull,
+      );
+      expect(
+        catalogCapability(described, {'field': 'missing', 'has': 'image'}),
+        isNull,
+      );
+    });
+
+    test('a path reaches the other catalog fields too', () {
+      const row = {
+        'id': 'm',
+        'top_provider': {'context_length': 262144},
+      };
+      expect(catalogValue(row, 'top_provider.context_length'), 262144);
+      expect(catalogValue(row, 'id'), 'm');
+      expect(catalogValue(row, 'id.more'), isNull);
+    });
+
+    test('version 2 accepts paths and the list form', () {
+      ProviderConfig(
+        file(2, {
+          'context': 'top_provider.context_length',
+          'vision': listed,
+          'thinking': 'model_spec.capabilities.supportsReasoning',
+        }),
+      );
+      ProviderConfig(file(2, {'vision': 'vlm'}));
+    });
+
+    test('version 1 keeps its single-property rule', () {
+      ProviderConfig(file(1, {'vision': 'vlm'}));
+      expect(
+        () => ProviderConfig(file(1, {'vision': listed})),
+        throwsFormatException,
+      );
+      expect(
+        () => ProviderConfig(file(1, {'vision': 'capabilities.vision'})),
+        throwsFormatException,
+      );
+      expect(() => ProviderConfig(file(3, {})), throwsFormatException);
+    });
+
+    test('version 2 refuses anything that is not a literal path', () {
+      for (final bad in <Object>[
+        'a.b.c.d.e',
+        'a..b',
+        '.a',
+        'a.',
+        'tags[0]',
+        'a.*',
+        r'$.a',
+        {'field': 'tags'},
+        {'has': 'image'},
+        {'field': 'tags', 'has': ''},
+        {'field': 'tags', 'has': 'image', 'any': true},
+        {'field': 'tags[0]', 'has': 'image'},
+        {
+          'field': 'tags',
+          'has': ['image'],
+        },
+      ]) {
+        expect(
+          () => ProviderConfig(file(2, {'vision': bad})),
+          throwsFormatException,
+          reason: '$bad',
+        );
+      }
+      // The list form is for capabilities only.
+      expect(
+        () => ProviderConfig(
+          file(2, {
+            'available': {'field': 'tags', 'has': 'live'},
+          }),
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => ProviderConfig(file(2, {'rows': 'result.models'})),
+        throwsFormatException,
+      );
+    });
+  });
+
+  test('the shipped provider files import', () {
+    for (final name in ['arliai', 'openrouter']) {
+      final config = ProviderConfig.parse(
+        File('docs/$name.keep-provider.json').readAsStringSync(),
+      );
+      expect(config.id, name);
+    }
+    final openrouter = ProviderConfig.parse(
+      File('docs/openrouter.keep-provider.json').readAsStringSync(),
+    );
+    expect(openrouter.router, true);
+    expect(
+      catalogCapability({
+        'architecture': {
+          'input_modalities': ['text', 'image'],
+        },
+      }, openrouter.json['discovery']['vision']),
+      true,
+    );
   });
 
   test('model settings are untouched by the account note', () {

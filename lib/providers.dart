@@ -126,8 +126,12 @@ class ProviderConfig {
       j,
       'version id name researched sources endpoint protocol auth parameters stream discovery status reasoning plans billing cache notes routerHosts',
     );
-    if (j['version'] is! int || j['version'] != 1) {
-      _invalid('Expected Keep provider version 1.');
+    // Version 2 adds two catalog forms: a mapping may name a nested property
+    // by a dotted path, and vision or thinking may be "this list holds this
+    // exact word". A version 1 file keeps its single-identifier rule.
+    final v2 = j['version'] == 2;
+    if (j['version'] is! int || (j['version'] != 1 && !v2)) {
+      _invalid('Expected Keep provider version 1 or 2.');
     }
     if (!isProviderRef("provider:${_text(j['id'], 'provider ID')}")) {
       _invalid('Invalid provider ID.');
@@ -190,14 +194,26 @@ class ProviderConfig {
             : '${protocol.auth} none',
         'catalog authentication',
       );
+      const name = r'[A-Za-z_][A-Za-z0-9_]{0,63}';
       for (final k in {
         'id',
         ...m.keys.where((k) => k != 'path' && k != 'auth'),
       }) {
+        var property = m[k];
+        if (v2 && property is Map && (k == 'vision' || k == 'thinking')) {
+          _keys(property, 'field has');
+          _text(property['has'], '$section.$k.has', 64);
+          property = property['field'];
+        }
+        final nested = v2 && k != 'rows';
         if (!RegExp(
-          r'^[A-Za-z_][A-Za-z0-9_]{0,63}$',
-        ).hasMatch(_text(m[k], '$section.$k'))) {
-          _invalid('Expected a single JSON property for $k.');
+          nested ? '^$name(\\.$name){0,3}\$' : '^$name\$',
+        ).hasMatch(_text(property, '$section.$k', 260))) {
+          _invalid(
+            nested
+                ? 'Expected a JSON property or dotted path for $k.'
+                : 'Expected a single JSON property for $k.',
+          );
         }
       }
     }
@@ -627,14 +643,14 @@ class ProviderAccount {
     final models = <String, CatalogModel>{};
     void addRows(Map mapping, List rows, bool extra) {
       for (final row in rows.whereType<Map>()) {
-        final id = row[mapping['id']];
+        Object? get(String k) => catalogValue(row, mapping[k]);
+        final id = get('id');
         if (id is! String || id.trim().isEmpty || id.length > 512) continue;
         if (extra && !models.containsKey(id)) continue;
         final model = models.putIfAbsent(id, () => CatalogModel(id));
-        Object? get(String k) => row[mapping[k]];
         model.context ??= positive(get('context'));
-        if (get('thinking') case final bool v) model.thinking ??= v;
-        if (get('vision') case final bool v) model.vision ??= v;
+        model.thinking ??= catalogCapability(row, mapping['thinking']);
+        model.vision ??= catalogCapability(row, mapping['vision']);
         if (get('available') case final bool v) model.available = v;
         if (get('group') case final String v) model.group = v;
         if (get('category') case final String v) model.category = v;
@@ -670,6 +686,36 @@ class ProviderAccount {
     }
     return models.values.toList()..sort((a, b) => a.id.compareTo(b.id));
   }
+}
+
+/// The value a catalog mapping names on one model row: a property, or in a
+/// version 2 file a dotted path into nested objects. Null when the mapping
+/// is absent or the row has nothing there.
+Object? catalogValue(Map row, Object? mapping) {
+  if (mapping is! String) return null;
+  Object? value = row;
+  for (final part in mapping.split('.')) {
+    if (value is! Map) return null;
+    value = value[part];
+  }
+  return value;
+}
+
+/// What a provider's catalog states about a capability, or null when it
+/// states nothing Keep can read. Keep turns image input on by itself only
+/// from a true here, so the two accepted statements are exact: a boolean, or
+/// a list of strings that holds the mapped word (case and spelling as the
+/// provider writes it). A model's name, description or any other text is
+/// never a statement, and an unknown answer leaves the owner's switch alone.
+bool? catalogCapability(Map row, Object? mapping) {
+  if (mapping is Map) {
+    final list = catalogValue(row, mapping['field']);
+    return list is List && list.every((e) => e is String)
+        ? list.contains(mapping['has'])
+        : null;
+  }
+  final value = catalogValue(row, mapping);
+  return value is bool ? value : null;
 }
 
 class CatalogModel {
