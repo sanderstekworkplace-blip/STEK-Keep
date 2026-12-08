@@ -1167,26 +1167,33 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
       ),
       child: !user
           ? FigureReply(saved: m.body)
-          : formSection([
-              if (m.files.isNotEmpty)
-                Text(
-                  m.files.join(' · '),
-                  style: technical.copyWith(color: onBubble),
-                ),
-              if (m.publicText.isNotEmpty)
-                SelectableText(
-                  m.publicText,
-                  key: ValueKey(m.id),
-                  style: userWriting.copyWith(color: onBubble),
-                  textWidthBasis: TextWidthBasis.longestLine,
-                ),
-              if (!m.directed)
-                for (final cue in narratorAsides.allMatches(m.body))
-                  SelectableText(
-                    'Reply direction · ${cue[1]!.trim()}',
+          // Selectable like a reply, and for the same reason not a
+          // SelectableText: that widget carries its own scroller, which read
+          // the transcript's saved offset when it was built, started away
+          // from zero and from then on took every drag that began on the
+          // message. On a phone the transcript would not move until a
+          // rotation laid the room out again.
+          : SelectionArea(
+              child: formSection([
+                if (m.files.isNotEmpty)
+                  Text(
+                    m.files.join(' · '),
                     style: technical.copyWith(color: onBubble),
                   ),
-            ]),
+                if (m.publicText.isNotEmpty)
+                  Text(
+                    m.publicText,
+                    style: userWriting.copyWith(color: onBubble),
+                    textWidthBasis: TextWidthBasis.longestLine,
+                  ),
+                if (!m.directed)
+                  for (final cue in narratorAsides.allMatches(m.body))
+                    Text(
+                      'Reply direction · ${cue[1]!.trim()}',
+                      style: technical.copyWith(color: onBubble),
+                    ),
+              ]),
+            ),
     );
   }
 

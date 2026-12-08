@@ -1,13 +1,17 @@
-# Keep — RC 1.0.10
+# Keep — RC 1.0.11
 
 ## Changes
+
+- On a phone or a touch screen, the conversation scrolls from wherever the finger lands. Before, once the conversation had been scrolled, a swipe that began on one of your own messages could do nothing at all. Swipes that began on a reply still worked, so the chat seemed to stick after scrolling up, and it stayed that way until the phone was rotated. Your messages are selectable as before.
+
+**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
+
+## RC 1.0.10
 
 - A box that asks for one thing opens with the cursor in its field: **Regenerate**, **Revise**, **Edit reply**, a What If premise, a scene direction and the other single-field editors. Before, the field had to be clicked or tapped first. On a phone the keyboard opens with the box.
 - In the boxes that send a turn, the draft's keys now send: **Enter** on Windows, **Ctrl+Enter** with any keyboard, and **Shift+Enter** for a new line. Before, Enter only added a line. Editors that hold longer text, such as the After Dark prompt, keep Enter for a new line.
 - A reply with a dropped or misplaced asterisk reads the way it was meant. Narration with no closing asterisk runs to the end of its line, and narration with no opening one starts at the beginning of its line. A stray space inside the asterisks, a missing space after them and emphasis inside narration are read as well. Before, each of these showed the asterisks as typed and lost the narration. An asterisk between spaces or inside a word stays as written.
 - When a model puts a whole paragraph inside narration asterisks, speech and all, the words in quotation marks read as speech. Before, the whole reply showed as narration.
-
-**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
 
 ## RC 1.0.9
 
