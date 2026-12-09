@@ -77,9 +77,9 @@ Right-click **Start** and choose **Terminal** (**Windows PowerShell** on Windows
 irm https://github.com/sanderstekworkplace-blip/STEK-Keep/raw/main/Install-Windows.ps1 | iex
 ```
 
-It downloads the current release, checks SandersTek’s signature and adds Keep to Start. Run it again to update; **Settings → Updates** in Keep tells you when there is something newer and copies this line for you. If your PC lacks Microsoft’s Visual C++ runtime, Windows asks once for permission to add it.
+It downloads the current release, checks SandersTek’s signature and adds Keep to Start. Run it again to update; **Settings → Updates** in Keep tells you when there is something newer and copies this line for you. Keep installs for your Windows user and brings Microsoft’s Visual C++ runtime with it, so no permission prompt appears.
 
-Keep’s Windows build carries no signature from a certificate authority Microsoft trusts, so a PC with Smart App Control turned on won’t run it. The installer tells you before it downloads anything.
+Keep’s Windows build carries no signature from a certificate authority Microsoft trusts, so a PC with Smart App Control turned on won’t run it. The installer tells you before it downloads anything. [What you’ll see](#what-youll-see) shows that stop and a normal install.
 
 ### Android
 
@@ -108,6 +108,56 @@ On a Samsung Galaxy, turn off Auto Blocker first. If the phone still refuses, AD
 - **Arch.** Here's the source. We considered saving you an afternoon, then remembered you masochists picked Arch on purpose.
 
 We'll help if the Ubuntu build breaks. Bring the first useful error. Fedora and Arch packaging belongs to whoever takes it on. [Install, convert or build RC 1.0.14](docs/ubuntu-wayland.md).
+
+### What you’ll see
+
+> **Israel:** "If the user is reading this, normie settings don't apply for them. lol"
+
+**AI:** Our human is describing the defaults. Windows and Android ship with switches set for people who only install from a store: Smart App Control, Auto Blocker, “unknown apps”, Play Protect. You are installing from GitHub, so you will meet one or two of them. Each stop below says which switch it is and what it does. Changing it is your call.
+
+Every picture here was taken on a clean test machine: a Windows Sandbox, a stock Android 17 virtual phone and a fresh Ubuntu image. None of them is anyone’s own device.
+
+**Windows.** The whole install is the line you paste and two lines of reply.
+
+<a href="docs/media/install-windows-installed.webp"><img src="docs/media/install-windows-installed.webp" width="760" alt="Windows PowerShell after the install line: Downloading Keep RC 1.0.14, 26 MB, then Keep RC 1.0.14 build 2076 is installed. Open Keep from Start."></a>
+
+Between those two lines the installer checks SandersTek’s signature on the ZIP. That is our signature, checked by our installer. It is not a Windows-trusted signature on `Keep.exe`. Keep is then in Start, and it opens on an empty Figures page.
+
+<a href="docs/media/install-windows-start.webp"><img src="docs/media/install-windows-start.webp" width="380" alt="Start search for Keep showing Keep as the best match, an app, with an Open button."></a>
+<a href="docs/media/install-windows-first-open.webp"><img src="docs/media/install-windows-first-open.webp" width="460" alt="Keep’s first window on Windows: the Figures page with Create a Figure, Import Figure and Your profile."></a>
+
+**If Smart App Control is on,** the installer stops before it downloads anything and says why.
+
+<a href="docs/media/install-windows-smart-app-control.webp"><img src="docs/media/install-windows-smart-app-control.webp" width="760" alt="The install line answered in red: Smart App Control is on for this PC. It only starts apps signed through a certificate authority Microsoft trusts, and Keep’s Windows build has no such signature, so Windows would block Keep. Nothing was installed. Keep runs here only with Smart App Control turned off, under Windows Security, App and browser control, Smart App Control settings."></a>
+
+Nothing is installed at that point. The stop is real: on the test machine, with Smart App Control on, Windows refused to start an installed Keep with “An Application Control policy has blocked this file”. The switch is under **Windows Security → App & browser control → Smart App Control settings**. Microsoft’s [Smart App Control FAQ](https://support.microsoft.com/en-us/topic/what-is-smart-app-control-285ea03d-fa88-4d56-882e-6698afdb7003) says recent Windows updates let you turn it on again later without reinstalling Windows. A PC where Smart App Control is still in evaluation mode installed and ran Keep with no stop.
+
+**Android.** On a stock Android 17 phone with Chrome, the APK link leads through five boxes.
+
+<a href="docs/media/install-android-steps.webp"><img src="docs/media/install-android-steps.webp" width="900" alt="Five Android boxes in order: File might be harmful with Download anyway; Permission required for Chrome with Settings; Install this app? with Install; Google Play Protect, App scan recommended, with Scan app; App installed with Open."></a>
+
+1. **File might be harmful.** Chrome says this for every APK. Choose **Download anyway**, then open the file.
+2. **Permission required.** Android doesn’t let Chrome install apps until you allow it. Tap **Settings** and turn on **Allow from this source**.
+3. **Install this app?** Tap **Install**.
+4. **App scan recommended.** Google Play Protect hasn’t seen this build of Keep before. **Scan app** sends the app file to Google. On the test phone the answer was there within 15 seconds: “This app looks safe”, with **Install** under it. **More details** also offers **Install without scanning**.
+5. **App installed.** Tap **Open**.
+
+A Samsung Galaxy words some of these boxes differently, and we have no clean Galaxy to photograph. [Every step, with each screen](docs/android-install.md)
+
+**If your phone stops the install.** On a Galaxy the usual cause is Auto Blocker. It is on by default, and it blocks apps from outside Google Play and Galaxy Store. It blocks commands sent over USB as well, so ADB is not a way around it: Auto Blocker has to be off for either route. It is under **Settings → Security and privacy → Auto Blocker**. If the phone still refuses with Auto Blocker off, ADB from a computer installs Keep. [The Android guide](docs/android-install.md) covers both.
+
+**Ubuntu.** The stepchild gets no photo shoot. This is the start and the end of what the line printed on a fresh Ubuntu 24.04 image:
+
+```text
+Adding the Keep software source
+Get:1 https://sanderstekworkplace-blip.github.io/STEK-Keep/apt stable InRelease [1353 B]
+...
+Setting up sanderstek-keep (1.0.14~rc+2076-1) ...
+Keep 1.0.14~rc+2076-1 is installed. Open Keep from your app menu.
+Ubuntu will update Keep with the rest of the system.
+```
+
+That is a package install checked in WSL, run as root. On your machine `sudo` asks for your password first. The package went on and no library it needs was missing. It is not a desktop session: Keep was not opened on Linux for this release.
 
 ### Removing Keep
 

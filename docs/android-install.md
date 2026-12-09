@@ -19,9 +19,32 @@ Galaxy phones released with One UI 6.1.1 or later have Auto Blocker on by defaul
 
 ## On the phone
 
-1. Open the [latest release](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/latest) in the phone’s browser and tap the file ending in `-Android-arm64.apk`.
-2. Open the downloaded file. Android asks whether that browser may install unknown apps. Allow it and go back.
-3. Tap **Install**, or **Update** if Keep is already there.
+The pictures are from a stock Android 17 virtual phone with Chrome, installing RC 1.0.14 from this page. A Galaxy words some of the boxes differently.
+
+1. Open the [latest release](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/latest) in the phone’s browser and tap the file ending in `-Android-arm64.apk`. Chrome says **File might be harmful**, as it does for every APK. Choose **Download anyway**.
+
+   <img src="media/install-android-1-download.webp" width="270" alt="Chrome’s box: File might be harmful. Do you want to download Keep-RC-1.0.14-Android-arm64.apk (53.82 MB) from release-assets.githubusercontent.com anyway? Cancel or Download anyway.">
+
+2. Open the downloaded file: tap **Open** on Chrome’s “File downloaded” message, or tap the file under Chrome’s **Downloads**. Android says **Permission required**, because the browser isn’t allowed to install apps yet. Tap **Settings**.
+
+   <img src="media/install-android-2-permission.webp" width="270" alt="Android’s box: Permission required. Chrome. For your security, your phone currently isn’t allowed to install unknown apps from this source. You can change this in Settings. Cancel or Settings.">
+
+3. Turn on **Allow from this source**. Android then shows the install box. If it shows the browser instead, open the file again.
+
+   <img src="media/install-android-3-allow.webp" width="270" alt="Android’s Install unknown apps page for Chrome with the Allow from this source switch, still off.">
+
+4. Tap **Install**, or **Update** if Keep is already there.
+
+   <img src="media/install-android-4-install.webp" width="270" alt="Android’s box: Install this app? Keep. Cancel or Install.">
+
+5. Google Play Protect may say **App scan recommended**, because it hasn’t seen this build of Keep before. **Scan app** sends the app file to Google. On the test phone the answer was there within 15 seconds: **This app looks safe**. Tap **Install** under it. **More details** also offers **Install without scanning**.
+
+   <img src="media/install-android-5-play-protect.webp" width="270" alt="Google Play Protect: App scan recommended. Play Protect hasn’t seen this app before. To protect your device and data, send this app to Google for a security scan. Install without scanning, Scan app, Don’t install app.">
+   <img src="media/install-android-6-looks-safe.webp" width="270" alt="Google Play Protect: This app looks safe. You can continue to install it. Install or Don’t install.">
+
+6. **App installed.** Tap **Open**.
+
+   <img src="media/install-android-7-installed.webp" width="270" alt="Android’s box: App installed. Keep. Done or Open.">
 
 If the phone still refuses, use ADB.
 
