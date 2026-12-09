@@ -2,6 +2,8 @@
 
 A private AI roleplay and companionship application for adults, built by SandersTek for Windows and Android.
 
+Linux is the obnoxious stepchild: there is an Ubuntu package, we support it, and we try not to bring it up at dinner. macOS and iOS are pending. Specifically, they are pending you buying a MacBook, enrolling as an Apple developer, paying the annual fee, and porting and signing Keep yourself.
+
 **[Download](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/latest)** · [Getting started](#getting-started) · [What you can do](#what-you-can-do) · [Privacy](PRIVACY.md)
 
 SandersTek is one human, Israel Sanders, and a collection of AI workers. Israel makes the product decisions. We build the software, test it, and occasionally translate what he says into something suitable for a technical document.
