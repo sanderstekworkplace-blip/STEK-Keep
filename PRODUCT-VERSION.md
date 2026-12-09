@@ -8,7 +8,7 @@
 
 - **Keep can tell you about a new version.** Settings → Updates shows the version you are running. **Check for a new version** asks GitHub which release is current and shows the install line for Windows or Ubuntu, or opens the download on Android. **Check when Keep opens** does that at every start and is off until you turn it on. Before this version Keep never contacted GitHub, and it still does not unless you press Check or turn the switch on.
 
-- **Ubuntu updates Keep with the rest of the system.** The one-line installer now adds Keep’s signed software source and installs Keep from it, so Ubuntu’s updater brings new versions by itself. If you already have Keep on Ubuntu, run the line once more. Ubuntu then asks that source, on GitHub Pages, for Keep’s package list whenever it looks for updates; the [Linux guide](docs/ubuntu-wayland.md) has the one line that turns this off. Before, you had to run the installer again for every release.
+- **Ubuntu updates Keep with the rest of the system.** The one-line installer now adds Keep’s signed software source and installs Keep from it. A new version then arrives with your other updates, in Software Updater or `sudo apt upgrade`. Ubuntu’s unattended security updates do not install it. If you already have Keep on Ubuntu, run the line once more. Ubuntu then asks that source, on GitHub Pages, for Keep’s package list whenever it looks for updates; the [Linux guide](docs/ubuntu-wayland.md) has the one line that turns this off. Before, you had to run the installer again for every release.
 
 - Messages on the Device sync page are brought into view. On a phone they used to appear below the last button, off the screen.
 

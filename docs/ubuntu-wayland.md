@@ -8,7 +8,7 @@ Paste this line into a terminal, then open **Keep** from your app menu. The term
 wget -qO- https://github.com/sanderstekworkplace-blip/STEK-Keep/raw/main/Install-Ubuntu.sh | sh
 ```
 
-The [installer](../Install-Ubuntu.sh) adds Keep’s software source to Ubuntu and installs Keep from it with `apt`, which asks for your password. The source is a signed package list on GitHub Pages. The installer checks the signing key against the one it expects before it adds it, and `apt` refuses a list signed by any other key. From then on Ubuntu updates Keep with the rest of the system, and asks that source for Keep’s package list whenever it looks for updates. If you installed Keep before RC 1.0.13, run the line once more to get the software source.
+The [installer](../Install-Ubuntu.sh) adds Keep’s software source to Ubuntu and installs Keep from it with `apt`, which asks for your password. The source is a signed package list on GitHub Pages. The installer checks the signing key against the one it expects before it adds it, and `apt` refuses a list signed by any other key. From then on a new Keep arrives with your other updates, in Software Updater or `sudo apt upgrade`, and Ubuntu asks that source for Keep’s package list whenever it looks for updates. Ubuntu’s unattended upgrades install from Ubuntu’s own archives only, so they leave Keep for you to update. If you installed Keep before RC 1.0.13, run the line once more to get the software source.
 
 To stop the updates and keep the version you have:
 
