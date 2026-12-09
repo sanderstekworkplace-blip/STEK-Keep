@@ -12,7 +12,7 @@
 #   powershell -ExecutionPolicy Bypass -File .\Install-Windows.ps1 -Version 1.0.3
 param([string]$Zip, [string]$Version)
 # The inner block keeps these settings out of the caller's session when the text is piped to iex.
-& {
+try { & {
     param([string]$Zip, [string]$Version)
     $ErrorActionPreference = 'Stop'
     Add-Type -AssemblyName System.Security, System.IO.Compression, System.IO.Compression.FileSystem
@@ -176,4 +176,23 @@ param([string]$Zip, [string]$Version)
             if (Test-Path -LiteralPath $leftover) { Remove-Item -LiteralPath $leftover }
         }
     }
-} $Zip $Version
+} $Zip $Version } catch {
+    # Left alone, PowerShell prints a thrown message three times inside an error record.
+    # Say it once. The console breaks a long line in the middle of a word, so break it
+    # between words here. The block keeps its variables out of a session that used iex.
+    & {
+        param([string]$Said)
+        $width = try { [math]::Max(40, $Host.UI.RawUI.WindowSize.Width - 1) } catch { 80 }
+        $line = ''
+        foreach ($word in ($Said -split ' ')) {
+            if ($line -and $line.Length + 1 + $word.Length -gt $width) {
+                Write-Host $line -ForegroundColor Red -BackgroundColor Black
+                $line = $word
+            } elseif ($line) { $line = "$line $word" } else { $line = $word }
+        }
+        Write-Host $line -ForegroundColor Red -BackgroundColor Black
+    } $_.Exception.Message
+    # A script run as a file still ends with a failing exit code. Piped to iex, exit would
+    # close the window the line was pasted into, so there the message is all that happens.
+    if ($PSCommandPath) { exit 1 }
+}
