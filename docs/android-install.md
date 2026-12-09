@@ -19,7 +19,7 @@ Galaxy phones released with One UI 6.1.1 or later have Auto Blocker on by defaul
 
 ## On the phone
 
-The pictures are from a stock Android 17 virtual phone with Chrome, installing RC 1.0.14 from this page. A Galaxy words some of the boxes differently.
+The pictures are from a stock Android 17 virtual phone with Chrome, installing RC 1.0.14 from this page. A Galaxy words some of the boxes differently. [Its boxes](#on-a-samsung-galaxy) follow the steps.
 
 1. Open the [latest release](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/latest) in the phone’s browser and tap the file ending in `-Android-arm64.apk`. Chrome says **File might be harmful**, as it does for every APK. Choose **Download anyway**.
 
@@ -45,6 +45,30 @@ The pictures are from a stock Android 17 virtual phone with Chrome, installing R
 6. **App installed.** Tap **Open**.
 
    <img src="media/install-android-7-installed.webp" width="270" alt="Android’s box: App installed. Keep. Done or Open.">
+
+### On a Samsung Galaxy
+
+The same steps on a Galaxy with One UI 9 (Android 17) and Edge, with Auto Blocker off. Keep was already on this phone, so the pictures show an update. The phone is in daily use, and each picture is cropped to the system’s own box.
+
+1. Edge shows the same **File might be harmful** box as Chrome. Choose **Download anyway**, then open the file from Edge’s **Downloads**. This phone has other apps that open APK files, so it asked **Open with**. **Package installer** is Android’s own.
+
+2. **Permission required** reads as it does on stock Android. Tap **Settings**.
+
+   <img src="media/install-galaxy-1-permission.webp" width="270" alt="The Galaxy’s box: Permission required. Edge. For your security, your phone currently isn’t allowed to install unknown apps from this source. You can change this in Settings. Cancel or Settings.">
+
+3. The switch is called **Allow permission**. The text under it points to Auto Blocker. With the switch on, the phone went straight back to the install box.
+
+   <img src="media/install-galaxy-2-allow.webp" width="270" alt="The Galaxy’s Install unknown apps page for Edge with the Allow permission switch, still off. Below it: Installing apps from this source may put your phone and data at risk. To keep your phone and data safe, turn on Auto Blocker to prevent the installation of unknown apps in Settings, Security and privacy, Auto Blocker.">
+
+4. **Update this app?** Tap **Update**. A first install asks **Install this app?** instead. Play Protect did not ask for a scan on this update.
+
+   <img src="media/install-galaxy-3-update.webp" width="270" alt="The Galaxy’s box: Update this app? Keep. Cancel or Update.">
+
+5. **App updated.** Tap **Open**.
+
+   <img src="media/install-galaxy-4-updated.webp" width="270" alt="The Galaxy’s box: App updated. Keep. Done or Open.">
+
+The switch stays on until you turn it off. Search Settings for **Install unknown apps** to find it again. With it off, the next update by tap starts at **Permission required**.
 
 If the phone still refuses, use ADB.
 

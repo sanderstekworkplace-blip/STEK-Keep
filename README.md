@@ -142,7 +142,7 @@ Nothing is installed at that point. The stop is real: on the test machine, with 
 4. **App scan recommended.** Google Play Protect hasn’t seen this build of Keep before. **Scan app** sends the app file to Google. On the test phone the answer was there within 15 seconds: “This app looks safe”, with **Install** under it. **More details** also offers **Install without scanning**.
 5. **App installed.** Tap **Open**.
 
-A Samsung Galaxy words some of these boxes differently, and we have no clean Galaxy to photograph. [Every step, with each screen](docs/android-install.md)
+A Samsung Galaxy words some of these boxes differently. [Every step, with each screen](docs/android-install.md), including [the Galaxy’s own boxes](docs/android-install.md#on-a-samsung-galaxy).
 
 **If your phone stops the install.** On a Galaxy the usual cause is Auto Blocker. It is on by default, and it blocks apps from outside Google Play and Galaxy Store. It blocks commands sent over USB as well, so ADB is not a way around it: Auto Blocker has to be off for either route. It is under **Settings → Security and privacy → Auto Blocker**. If the phone still refuses with Auto Blocker off, ADB from a computer installs Keep. [The Android guide](docs/android-install.md) covers both.
 
