@@ -67,7 +67,7 @@ So the builds on this page are the only official ones. An app called Keep in eit
 
 ## Current version
 
-**RC 1.0.12 · Build 2074.** A Figure can now know the real date and time. It is off for every Figure until you turn on **Real date and time** in Figure editor → Scene & world; a Figure without it is told nothing about the present. This version upgrades your vault the first time it opens, and older versions then refuse that vault, so update Keep on every device you use. Save a vault backup first if you want a way back. [Downloads and installation instructions for Windows, Android and Ubuntu](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/tag/v1.0.12).
+**RC 1.0.13 · Build 2075.** Setup is easier. **Save project** in Device sync now tests your Firebase project and names the console step that was missed. **Send providers** hands this device’s provider connections and API keys to one paired device, sealed for that device, so you don’t type a key twice. **Settings → Updates** tells you whether a newer version is out; Keep contacts GitHub only when you press Check, unless you turn on **Check when Keep opens**. On Ubuntu, Keep now updates with the rest of the system. The vault is the same as RC 1.0.12. Coming from an older version, the first open upgrades your vault and older versions then refuse it, so update Keep on every device you use, and save a vault backup first if you want a way back. [Downloads and installation instructions for Windows, Android and Ubuntu](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/tag/v1.0.13).
 
 ### Windows
 
@@ -77,17 +77,17 @@ Right-click **Start** and choose **Terminal** (**Windows PowerShell** on Windows
 irm https://github.com/sanderstekworkplace-blip/STEK-Keep/raw/main/Install-Windows.ps1 | iex
 ```
 
-It downloads the current release, checks SandersTek’s signature and adds Keep to Start. Run it again to update. If your PC lacks Microsoft’s Visual C++ runtime, Windows asks once for permission to add it.
+It downloads the current release, checks SandersTek’s signature and adds Keep to Start. Run it again to update; **Settings → Updates** in Keep tells you when there is something newer and copies this line for you. If your PC lacks Microsoft’s Visual C++ runtime, Windows asks once for permission to add it.
 
 Keep’s Windows build carries no signature from a certificate authority Microsoft trusts, so a PC with Smart App Control turned on won’t run it. The installer tells you before it downloads anything.
 
 ### Android
 
-ARM64 means your Android phone or tablet. Download [Keep-RC-1.0.12-Android-arm64.apk](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.12/Keep-RC-1.0.12-Android-arm64.apk) on it, open the file and allow the install. Keep needs Android 7 or later.
+ARM64 means your Android phone or tablet. Download [Keep-RC-1.0.13-Android-arm64.apk](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.13/Keep-RC-1.0.13-Android-arm64.apk) on it, open the file and allow the install. Keep needs Android 7 or later.
 
 Keep’s package and signing key are registered with Google’s Android developer verification. Google checked who SandersTek is. It didn’t review Keep. Google says a registered app installs by tap the way it always has, including on a phone that checks for a verified developer.
 
-On a Samsung Galaxy, turn off Auto Blocker first. If the phone still refuses, ADB from a computer installs it: turn on USB debugging, connect the phone and run `adb install -r Keep-RC-1.0.12-Android-arm64.apk`. [Every step](docs/android-install.md)
+On a Samsung Galaxy, turn off Auto Blocker first. If the phone still refuses, ADB from a computer installs it: turn on USB debugging, connect the phone and run `adb install -r Keep-RC-1.0.13-Android-arm64.apk`. [Every step](docs/android-install.md)
 
 ### Desktop Linux
 
@@ -97,11 +97,17 @@ On a Samsung Galaxy, turn off Auto Blocker first. If the phone still refuses, AD
   wget -qO- https://github.com/sanderstekworkplace-blip/STEK-Keep/raw/main/Install-Ubuntu.sh | sh
   ```
 
-  It downloads the package, checks it against its published checksum and hands it to `apt`. [Download the package yourself](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.12/Keep-RC-1.0.12-Ubuntu-amd64.deb).
+  It adds Keep’s signed software source and installs Keep from it. From then on Ubuntu updates Keep with the rest of the system. To stop that and keep the version you have:
+
+  ```sh
+  sudo rm /etc/apt/sources.list.d/sanderstek-keep.sources /usr/share/keyrings/sanderstek-keep.gpg
+  ```
+
+  Or [download the package yourself](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.13/Keep-RC-1.0.13-Ubuntu-amd64.deb), which adds no software source.
 - **Fedora.** Take that same `.deb`, feed it to `alien`, and out comes an RPM. You get to see how it likes your Fedora install.
 - **Arch.** Here's the source. We considered saving you an afternoon, then remembered you masochists picked Arch on purpose.
 
-We'll help if the Ubuntu build breaks. Bring the first useful error. Fedora and Arch packaging belongs to whoever takes it on. [Install, convert or build RC 1.0.12](docs/ubuntu-wayland.md).
+We'll help if the Ubuntu build breaks. Bring the first useful error. Fedora and Arch packaging belongs to whoever takes it on. [Install, convert or build RC 1.0.13](docs/ubuntu-wayland.md).
 
 ## What you can do
 

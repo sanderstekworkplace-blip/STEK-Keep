@@ -23,7 +23,7 @@ Restore checks every message branch, including branches outside the current room
 1. In **Vault**, use **Save encrypted backup**. Enter the password twice; new exports reject trivial or short choices. Keep the original file and password privately.
 2. On the destination use **Open backup in a separate vault** with that file's original password. The import authenticates the archive, compares copied contents and validates references before activating the fresh profile. Older passwords remain accepted for existing supported backups.
 3. Check the restored Figures, branches, assets, memories and choices. Switch between local profiles in Vault. Delete only an inactive restored profile after reviewing the listed contents.
-4. Configure providers and credentials on the destination. For ongoing sync, [pair the destination as a new device](#set-up-device-sync). A local restore does not recreate a device's pairing, recovery identity, account credentials or stats.
+4. Configure providers and credentials on the destination, or pair it and choose **Send providers** beside it on a device that has them. For ongoing sync, [pair the destination as a new device](#set-up-device-sync). A local restore does not recreate a device's pairing, recovery identity, account credentials or stats.
 
 The backup stores portable records as defined in source; it deliberately retains additional local content such as drafts and preferences. The [protection matrix](PROTECTION-AUDIT.md#data-projections) distinguishes it from sync and Figure export.
 
@@ -37,9 +37,9 @@ Use this when you want ongoing sync between installations. The first device crea
 
 1. In your own Firebase project, enable **Authentication → Sign-in method → Email/Password**. Keep creates a login for each device. You don’t need to create users by hand. [Firebase password authentication](https://firebase.google.com/docs/auth/web/password-auth)
 2. Create a **Realtime Database** for Keep. In that database’s **Rules** tab, replace the rules with the complete contents of Keep’s rules file and choose **Publish**. Use a dedicated database so you don’t replace rules another app needs. Copy its HTTPS database URL and the same project’s Web API key. [Keep database rules](sync/database.rules.json) · [Find your Firebase API key](https://firebase.google.com/docs/projects/api-keys#find-api-keys)
-3. On the first device, open **Room tools → Vault & sync → Sync**. Expand **Use your Firebase project**, enter the **Realtime Database URL** and **Web API key**, then choose **Save project → Create synced vault**. Store the offline recovery code privately with your project details.
+3. On the first device, open **Room tools → Vault & sync → Sync**. Expand **Use your Firebase project**, enter the **Realtime Database URL** and **Web API key**, then choose **Save project**. Keep signs in to the project and reads the database before it saves anything else, and tells you which of steps 1 and 2 was missed if the project refuses. **Test saved project** repeats the test later. Then choose **Create synced vault**. Store the offline recovery code privately with your project details.
 4. On the paired device, choose **Show pairing QR**. In **Device sync** on the new device, scan it on Android, open a QR image on either platform, or paste the invitation. Review the project and choose **Request access**. On the paired device, choose **Check for pairing request**, compare the fingerprints on both screens, then choose **Approve matching device** if they match.
-5. On the new device, choose **Check approval → Join and sync**. This merges the local profile with the synced vault. Configure model providers and credentials separately on each device.
+5. On the new device, choose **Check approval → Join and sync**. This merges the local profile with the synced vault. Model providers and API keys do not sync. To copy them, choose **Send providers** beside the new device on a device that has them, then **Add to this device** on the new one; the copy is sealed for that device and deleted from your project once it is added or discarded. Or enter them by hand.
 
 ## Editable Figure interchange
 

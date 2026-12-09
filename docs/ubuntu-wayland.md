@@ -1,4 +1,4 @@
-# Keep RC 1.0.12 on desktop Linux
+# Keep RC 1.0.13 on desktop Linux
 
 ## Ubuntu 24.04 x86-64 on Wayland
 
@@ -8,13 +8,21 @@ Paste this line into a terminal, then open **Keep** from your app menu. The term
 wget -qO- https://github.com/sanderstekworkplace-blip/STEK-Keep/raw/main/Install-Ubuntu.sh | sh
 ```
 
-The [installer](../Install-Ubuntu.sh) downloads the current release’s `.deb` and its published SHA-256 checksum, checks one against the other and hands the package to `apt`, which asks for your password. Run it again to update. Add `-s -- 1.0.12` after `sh` to name a release.
+The [installer](../Install-Ubuntu.sh) adds Keep’s software source to Ubuntu and installs Keep from it with `apt`, which asks for your password. The source is a signed package list on GitHub Pages. The installer checks the signing key against the one it expects before it adds it, and `apt` refuses a list signed by any other key. From then on Ubuntu updates Keep with the rest of the system, and asks that source for Keep’s package list whenever it looks for updates. If you installed Keep before RC 1.0.13, run the line once more to get the software source.
 
-To do the same by hand, download the [Ubuntu package](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.12/Keep-RC-1.0.12-Ubuntu-amd64.deb) and its [SHA-256 checksum](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.12/Keep-RC-1.0.12-Ubuntu-amd64.deb.sha256) into one directory and run
+To stop the updates and keep the version you have:
 
 ```sh
-sha256sum -c Keep-RC-1.0.12-Ubuntu-amd64.deb.sha256 &&
-  sudo apt install ./Keep-RC-1.0.12-Ubuntu-amd64.deb
+sudo rm /etc/apt/sources.list.d/sanderstek-keep.sources /usr/share/keyrings/sanderstek-keep.gpg
+```
+
+Add `-s -- 1.0.12` after `sh` to install one named release from its GitHub release page. That path checks the `.deb` against its published SHA-256 checksum and does not add the software source.
+
+To install without the installer, download the [Ubuntu package](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.13/Keep-RC-1.0.13-Ubuntu-amd64.deb) and its [SHA-256 checksum](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.13/Keep-RC-1.0.13-Ubuntu-amd64.deb.sha256) into one directory and run
+
+```sh
+sha256sum -c Keep-RC-1.0.13-Ubuntu-amd64.deb.sha256 &&
+  sudo apt install ./Keep-RC-1.0.13-Ubuntu-amd64.deb
 ```
 
 Want to build it yourself? The recipe follows. We help troubleshoot the Ubuntu build. You handle any distro packages you make from it.
@@ -43,10 +51,10 @@ flutter --version
 
 ## Build and launch
 
-The `v1.0.12` tag contains the RC 1.0.12 app, build 2074, and the recipe for this Debian package. The same tag identifies the signed Windows and Android downloads.
+The `v1.0.13` tag contains the RC 1.0.13 app, build 2075, and the recipe for this Debian package. The same tag identifies the signed Windows and Android downloads.
 
 ```sh
-git clone --depth 1 --branch v1.0.12 https://github.com/sanderstekworkplace-blip/STEK-Keep.git
+git clone --depth 1 --branch v1.0.13 https://github.com/sanderstekworkplace-blip/STEK-Keep.git
 cd STEK-Keep
 flutter pub get --enforce-lockfile
 flutter build linux --release --no-pub
@@ -57,9 +65,11 @@ Launch from a terminal inside your logged-in Wayland desktop. Keep uses your ses
 
 To make the `.deb`, run `./linux/package-deb.sh` from the checkout after the Flutter build. It writes the package under `build/linux/`. To move the unpackaged app, copy the entire `build/linux/x64/release/bundle/` directory. The executable needs its sibling `lib/` and `data/` directories.
 
+`./linux/publish-apt.sh <output directory> <signing key fingerprint> <package.deb>` turns one package into a signed apt repository like ours. It needs `dpkg-dev`, `apt-utils` and `gnupg`, and a signing key of your own. Ours is not in the repository.
+
 ## Fedora and Arch
 
-- **Fedora.** Download the Ubuntu package above. With `alien` and the RPM build tools installed, run `alien --to-rpm --keep-version ./Keep-RC-1.0.12-Ubuntu-amd64.deb`. Check the resulting RPM's dependencies on your Fedora release before installing it. [Alien manual](https://manpages.debian.org/trixie/alien/alien.1p.en.html).
+- **Fedora.** Download the Ubuntu package above. With `alien` and the RPM build tools installed, run `alien --to-rpm --keep-version ./Keep-RC-1.0.13-Ubuntu-amd64.deb`. Check the resulting RPM's dependencies on your Fedora release before installing it. [Alien manual](https://manpages.debian.org/trixie/alien/alien.1p.en.html).
 - **Arch.** Check out the same source tag, install the Arch equivalents of the Ubuntu build dependencies above, and use the pinned Flutter SDK and build commands. If you write a PKGBUILD, package the whole `bundle/` directory. We know you already had an editor open.
 
 We ran that `alien` command against the published package on Ubuntu. It produced an x86-64 RPM with the launcher, desktop entry and bundled device-key library. Running the result on Fedora and building on Arch are community territory.

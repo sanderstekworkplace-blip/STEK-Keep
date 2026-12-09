@@ -32,6 +32,7 @@ import 'dart:async';
 import 'sync.dart';
 import 'android_sync.dart';
 import 'sync_page.dart';
+import 'updates.dart';
 
 class KeepStudio extends StatefulWidget {
   final Vault vault;
@@ -175,6 +176,7 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
   String? _requestedFigure;
   Future<void>? _transcriptRead;
   static const _optionPrefix = 'room.option.';
+  static bool _askedForUpdate = false;
   final roomPreferences = ValueNotifier<Map<String, String>>(const {});
   Map<String, String> get roomOptions => roomPreferences.value;
   late final StreamSubscription<List<Map<String, Object?>>> _preferencesWatch;
@@ -214,6 +216,20 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
               setState(() => roomPreferences.value = values);
             }
             applyPalette();
+            // Once per run, and only for an owner who turned it on.
+            if (!_askedForUpdate && values['checkUpdates'] == 'on') {
+              _askedForUpdate = true;
+              unawaited(
+                newerAtOpening().then((release) {
+                  if (release != null && mounted) {
+                    notify(
+                      context,
+                      '${releaseName(release)} is available. Open Settings → Updates.',
+                    );
+                  }
+                }),
+              );
+            }
           },
           onError: (Object e) {
             if (mounted) setState(() => error = e.toString());

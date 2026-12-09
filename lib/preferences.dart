@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'appearance.dart';
 import 'editors.dart' show editPrompt;
 import 'recollection.dart' show afterDarkDirection;
+import 'updates.dart';
 
 Widget _settingsSwitch(
   String label,
@@ -237,6 +238,15 @@ class PreferencesPage extends StatelessWidget {
           group('Vault & sync', [link('vault', 'Vault'), link('sync', 'Sync')]),
           group('Diagnostics', [link('enthusiast-stats', 'Enthusiast stats')]),
           if (Platform.isWindows) group('Windows', [const _WindowsStartup()]),
+          group('Updates', [
+            const UpdateCheck(),
+            toggle(
+              'Check when Keep opens',
+              'checkUpdates',
+              detail:
+                  'Asks GitHub for the current version each time Keep opens and tells you when it is newer. Off, Keep contacts GitHub only when you press Check.',
+            ),
+          ]),
           group('Help', [link('help', 'Help')]),
         ],
         scroll: true,

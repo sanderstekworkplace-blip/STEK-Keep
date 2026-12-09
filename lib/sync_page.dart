@@ -4,8 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'appearance.dart';
 import 'appearance.dart' as ui show confirm;
 import 'pairing_qr.dart';
+import 'providers.dart';
 import 'sync.dart';
-import 'ledger_crypto.dart' show admissionFingerprint;
+import 'ledger_crypto.dart' show admissionFields, admissionFingerprint;
 
 // UI for the existing coordinator, not the owner of any persisted sync state.
 // Project configuration, invitation, admission, approval and merging are
@@ -25,19 +26,96 @@ class _SyncPageState extends State<SyncPage> with PageOperation<SyncPage> {
       project = TextEditingController(),
       webKey = TextEditingController();
   String? code, invite, pending, fingerprint, recovery;
+  bool savedProject = false;
   VaultSync get sync => widget.sync;
+
+  // Saving stores the two values. This signs in with them and reads the
+  // database the way pairing will, so a console step that was missed is named
+  // here and not when the vault is created.
+  Future<void> checkProject() async {
+    try {
+      await sync.checkProject();
+      problem =
+          'Project saved. This device signed in to it and the database has Keep’s rules.';
+    } on StateError catch (e) {
+      problem = 'Project saved, but it is not ready. ${e.message}';
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     act(() async {
       project.text = await sync.project();
+      savedProject = project.text.isNotEmpty;
       code = await sync.pairingCode();
       if (code != null) {
         recovery = await sync.recoveryToShow();
         await sync.sync();
+        await lookForProviders();
       }
     });
+  }
+
+  // Provider connections sent to this device by another paired device.
+  // Nothing is saved until the owner adds them here.
+  String? arrivedFrom, arrivedProblem;
+  List<ProviderAccount> arrived = const [];
+  String short(String uid) => uid.substring(uid.length - 6);
+
+  Future<void> lookForProviders() async {
+    arrivedFrom = arrivedProblem = null;
+    arrived = const [];
+    try {
+      final waiting = await sync.waitingProviders();
+      if (waiting == null) return;
+      arrivedFrom = waiting.from;
+      arrived = ProviderAccount.sent(waiting.accounts);
+    } on FormatException catch (e) {
+      arrivedProblem = e.message;
+    } on StateError catch (e) {
+      arrivedProblem = e.message;
+    }
+  }
+
+  Future<void> sendProviders(String uid) async {
+    final rows = await ProviderAccount.transferable();
+    if (rows.isEmpty) {
+      problem = 'This device has no providers to send.';
+      return;
+    }
+    final names = [for (final a in await ProviderAccount.all()) a.config.name];
+    if (!await confirm(
+      'Send providers to device ${short(uid)}?',
+      '${names.join(', ')}, with ${names.length == 1 ? 'its API key' : 'their API keys'}. The copy is sealed so that only that device can open it, and it waits in your sync project until that device adds or discards it. Check the ID against “This device” in Device sync on the receiving device.',
+      'Send providers',
+      destructive: false,
+    )) {
+      return;
+    }
+    await sync.sendProviders(uid, rows);
+    problem =
+        'Sent. On device ${short(uid)}, open Device sync and choose Add to this device.';
+  }
+
+  Future<void> addProviders() async {
+    final result = await ProviderAccount.adopt(arrived);
+    await sync.clearProviders();
+    arrivedFrom = arrivedProblem = null;
+    arrived = const [];
+    widget.changed();
+    problem = [
+      if (result.added.isNotEmpty) 'Added ${result.added.join(', ')}.',
+      if (result.kept.isNotEmpty)
+        'This device already had ${result.kept.join(', ')} and kept its own.',
+    ].join(' ');
+  }
+
+  Future<void> discardProviders() async {
+    await sync.clearProviders();
+    arrivedFrom = arrivedProblem = null;
+    arrived = const [];
+    problem = 'Discarded. Nothing was added to this device.';
   }
 
   @override
@@ -57,7 +135,24 @@ class _SyncPageState extends State<SyncPage> with PageOperation<SyncPage> {
     } finally {
       if (sync.remoteChanges != previous) changed();
     }
-  });
+  }).then((_) => showOutcome());
+
+  // The outcome line sits under the last control. On a phone that is below
+  // the screen for every button above the last few, so bring it into view.
+  final outcome = GlobalKey();
+  void showOutcome() {
+    if (problem == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final line = outcome.currentContext;
+      if (line != null && line.mounted) {
+        Scrollable.ensureVisible(
+          line,
+          alignment: 1,
+          duration: const Duration(milliseconds: 200),
+        );
+      }
+    });
+  }
 
   Future<bool> confirm(
     String title,
@@ -118,7 +213,10 @@ class _SyncPageState extends State<SyncPage> with PageOperation<SyncPage> {
     code = await sync.pair(text);
     input.clear();
     fingerprint = null;
-    problem = 'Joined the protected vault.';
+    await lookForProviders();
+    problem = arrivedFrom == null
+        ? 'Joined the protected vault.'
+        : 'Joined the protected vault. Providers sent to this device are waiting below.';
   }
 
   VoidCallback? submit(Future<void> Function() action) =>
@@ -265,10 +363,18 @@ class _SyncPageState extends State<SyncPage> with PageOperation<SyncPage> {
           group([
             inputField('Realtime Database URL', project),
             inputField('Web API key', webKey),
-            button('Save project', () async {
-              await sync.configure(project.text, webKey.text);
-              problem = 'Project saved.';
-            }),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                button('Save project', () async {
+                  await sync.configure(project.text, webKey.text);
+                  savedProject = true;
+                  await checkProject();
+                }),
+                if (savedProject) button('Test saved project', checkProject),
+              ],
+            ),
           ]),
         ],
       ),
@@ -339,33 +445,64 @@ class _SyncPageState extends State<SyncPage> with PageOperation<SyncPage> {
           SelectableText(admissionFingerprint(pending!), style: technical),
         ),
         button('Approve matching device', () async {
+          final device = short(admissionFields(pending!)[1]);
           await sync.approvePending(pending!);
           pending = null;
           invite = null;
-          problem = 'Approved. The new device can now join.';
+          problem =
+              'Approved. The new device can now join. To give it this device’s providers and API keys, choose Send providers under Paired device · $device.';
         }),
       ],
     ]),
+    if (arrivedFrom != null || arrivedProblem != null)
+      group([
+        tile(
+          arrivedFrom == null
+              ? 'Providers sent to this device'
+              : 'Providers from device ${short(arrivedFrom!)}',
+          Text(
+            arrivedProblem ??
+                (arrived.length == 1
+                    ? '${arrived.single.config.name}, with its API key. A provider names where its conversations are sent, so add it only if you sent it.'
+                    : '${[for (final a in arrived) a.config.name].join(', ')}, with their API keys. Each one names where its conversations are sent, so add them only if you sent them.'),
+          ),
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (arrivedProblem == null)
+              button('Add to this device', addProviders),
+            button('Discard', discardProviders),
+          ],
+        ),
+      ]),
     group([
+      if (sync.deviceId != null)
+        tile('This device · ${short(sync.deviceId!)}', null),
       for (final uid in sync.otherMembers)
         tile(
-          'Paired device · ${uid.substring(uid.length - 6)}',
-          null,
-          actionButton(
-            'Remove',
-            submit(() async {
-              if (await confirm(
-                'Remove this device?',
-                'It keeps downloaded data. Future changes use a fresh key for the remaining devices.',
-                'Remove device',
-              )) {
-                await sync.changeMember(remove: uid);
-              }
-            }),
+          'Paired device · ${short(uid)}',
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              button('Send providers', () => sendProviders(uid)),
+              button('Remove', () async {
+                if (await confirm(
+                  'Remove this device?',
+                  'It keeps downloaded data. Future changes use a fresh key for the remaining devices.',
+                  'Remove device',
+                )) {
+                  await sync.changeMember(remove: uid);
+                }
+              }),
+            ],
           ),
         ),
       button('Sync now', () async {
         await sync.sync();
+        await lookForProviders();
         problem = 'Vault is up to date.';
       }),
       if (recovery != null)
@@ -451,7 +588,7 @@ class _SyncPageState extends State<SyncPage> with PageOperation<SyncPage> {
               ...protectedControls(),
             ],
             if (busy) const LinearProgressIndicator(),
-            if (problem != null) SelectableText(problem!),
+            if (problem != null) SelectableText(problem!, key: outcome),
           ], spacing: 20),
         ),
       ),

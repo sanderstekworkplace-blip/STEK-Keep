@@ -528,23 +528,77 @@ class ProviderAccount {
   }
 
   static const _store = 'keep.providers.v1';
+  static ProviderAccount _fromRow(Map row) => ProviderAccount(
+    ProviderConfig(row['config']),
+    row['key'],
+    row['context'],
+    row['parallel'],
+    // Rows saved before these fields existed have neither.
+    permissive: row['permissive'] == true,
+    hosts: [
+      for (final h in row['hosts'] as List? ?? const [])
+        if (h is String) h,
+    ],
+  );
+  Map<String, dynamic> get _row => {
+    'config': config.json,
+    'key': key,
+    'context': context,
+    'parallel': parallel,
+    if (permissive) 'permissive': true,
+    if (hosts.isNotEmpty) 'hosts': hosts,
+  };
+
   static Future<List<ProviderAccount>> all() async {
     final rows = jsonDecode(await secure.read(key: _store) ?? '{}') as Map;
-    return [
-      for (final row in rows.values)
-        ProviderAccount(
-          ProviderConfig(row['config']),
-          row['key'],
-          row['context'],
-          row['parallel'],
-          // Rows saved before these fields existed have neither.
-          permissive: row['permissive'] == true,
-          hosts: [
-            for (final h in row['hosts'] as List? ?? const [])
-              if (h is String) h,
-          ],
-        ),
-    ];
+    return [for (final row in rows.values) _fromRow(row)];
+  }
+
+  /// Every connection on this device with its API key, in the form
+  /// [adopt] reads on another device. The caller seals it to that device.
+  static Future<Map<String, dynamic>> transferable() async => {
+    for (final a in await all()) a.config.id: a._row,
+  };
+
+  /// Reads connections sent by another of the owner's devices. Every row is
+  /// checked the way an imported provider file is before anything is listed
+  /// or saved: a row names where conversations and a credential are sent.
+  static List<ProviderAccount> sent(Map<String, dynamic> rows) => [
+    for (final entry in rows.entries)
+      switch (entry.value) {
+        {'config': Map config, 'key': String key} && final Map row
+            when key.length <= 4096 &&
+                !key.contains(RegExp(r'[\x00-\x1f\x7f]')) &&
+                (row['context'] == null || positive(row['context']) != null) &&
+                (row['parallel'] == null ||
+                    positive(row['parallel']) != null) =>
+          switch (_fromRow({
+            ...row,
+            'config': Map<String, dynamic>.from(config),
+          })) {
+            final a when a.config.id == entry.key => a,
+            _ => _invalid('Invalid provider transfer.'),
+          },
+        _ => _invalid('Invalid provider transfer.'),
+      },
+  ];
+
+  /// Saves the [accounts] this device does not have yet. A connection already
+  /// saved here keeps its own settings and key.
+  static Future<({List<String> added, List<String> kept})> adopt(
+    List<ProviderAccount> accounts,
+  ) async {
+    final have = {for (final a in await all()) a.config.id};
+    final added = <String>[], kept = <String>[];
+    for (final a in accounts) {
+      if (have.contains(a.config.id)) {
+        kept.add(a.config.name);
+      } else {
+        await store(a.config.id, a);
+        added.add(a.config.name);
+      }
+    }
+    return (added: added, kept: kept);
   }
 
   static Future<ProviderAccount> forRoute(ModelSettings route) async {
@@ -570,14 +624,7 @@ class ProviderAccount {
       if (account == null) {
         map.remove(id);
       } else {
-        map[id] = {
-          'config': account.config.json,
-          'key': account.key,
-          'context': account.context,
-          'parallel': account.parallel,
-          if (account.permissive) 'permissive': true,
-          if (account.hosts.isNotEmpty) 'hosts': account.hosts,
-        };
+        map[id] = account._row;
       }
       return jsonEncode(map);
     });

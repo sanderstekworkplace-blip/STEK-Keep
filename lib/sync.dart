@@ -67,6 +67,111 @@ class SyncFailure implements Exception {
 
 typedef SyncStatus = ({SyncState state, SyncFailure? lastFailure});
 
+// A request Firebase answered and refused. It carries Firebase's own reason,
+// which is the only thing that tells a disabled sign-in method from a wrong
+// API key or from database rules that are not Keep's.
+class SyncRefused extends StateError {
+  final int status;
+  final String? reason;
+  SyncRefused(String method, this.status, this.reason)
+    : super(
+        'Sync $method failed (HTTP $status${reason == null ? '' : ': $reason'}).',
+      );
+}
+
+// Firebase Authentication answers {"error":{"message":…}} and the Realtime
+// Database answers {"error":"…"}. Neither repeats the key or token it was sent.
+@visibleForTesting
+String? refusalReason(String body) {
+  Object? error;
+  try {
+    error = (jsonDecode(body) as Map)['error'];
+  } catch (_) {
+    return null;
+  }
+  final text = switch (error) {
+    String s => s,
+    {'message': String s} => s,
+    _ => null,
+  };
+  if (text == null || text.trim().isEmpty) return null;
+  final line = text.replaceAll(RegExp(r'[\x00-\x1f\x7f]+'), ' ').trim();
+  return line.length > 200 ? line.substring(0, 200) : line;
+}
+
+/// What a refused step of [VaultSync.checkProject] means, as the change to
+/// make in the Firebase console. [step] is `sign-in`, `vault` (the read Keep's
+/// rules allow) or `outside` (the read they refuse, which [status] 200 shows
+/// was allowed).
+@visibleForTesting
+String projectProblem(
+  String step,
+  int status,
+  String? reason, {
+  String? signedInto,
+  String? database,
+}) {
+  final said = reason == null ? 'HTTP $status' : '$reason, HTTP $status';
+  if (step == 'sign-in') {
+    final r = reason ?? '';
+    if (r.contains('API key not valid') || r.contains('API_KEY_INVALID')) {
+      return 'Firebase does not recognize this web API key. Copy it again from the project’s settings.';
+    }
+    if (r.contains('CONFIGURATION_NOT_FOUND')) {
+      return 'This Firebase project has no Authentication yet. Open Authentication, choose Get started and enable Email/Password.';
+    }
+    if (r.contains('OPERATION_NOT_ALLOWED') ||
+        r.contains('PASSWORD_LOGIN_DISABLED')) {
+      return 'Email/Password sign-in is off in this Firebase project. Enable it under Authentication → Sign-in method.';
+    }
+    if (r.contains('ADMIN_ONLY_OPERATION')) {
+      return 'This Firebase project does not let a device create its own login. Under Authentication → Settings → User actions, allow sign-up.';
+    }
+    return 'Firebase refused this device’s sign-in ($said). Check the web API key and that Email/Password sign-in is enabled.';
+  }
+  if (step == 'outside') {
+    return 'This database’s rules let a signed-in device read outside its own vault. In the database’s Rules tab, replace everything with Keep’s rules file and choose Publish.';
+  }
+  if (status == 404) {
+    return 'Firebase has no Realtime Database at this URL. Create one under Build → Realtime Database, or copy the URL again from its Data tab.';
+  }
+  if (status == 401 || status == 403) {
+    if (reason != 'Permission denied') {
+      return 'The database refused this project’s sign-in ($said). The web API key and the database must belong to the same Firebase project.';
+    }
+    // A database answers a login from another project exactly as it answers
+    // rules that are not Keep's. Its name tells the two apart only when it is
+    // the project's own default name.
+    const rules =
+        'In the database’s Rules tab, replace everything with Keep’s rules file and choose Publish.';
+    if (signedInto == null ||
+        database == null ||
+        database == signedInto ||
+        database.startsWith('$signedInto-')) {
+      return 'This database’s rules are not Keep’s. $rules';
+    }
+    return 'The web API key belongs to the Firebase project $signedInto, and the database $database refused its sign-in. If the database is in another project, copy the web API key from that project’s settings. If it is in $signedInto, its rules are not Keep’s. $rules';
+  }
+  return 'The database refused Keep’s check ($said).';
+}
+
+/// The Firebase project that issued a sign-in token: its `aud` claim.
+@visibleForTesting
+String? tokenProject(String token) {
+  try {
+    final parts = token.split('.');
+    final claims = jsonDecode(
+      utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+    );
+    final aud = (claims as Map)['aud'];
+    return aud is String && RegExp(r'^[a-z0-9-]{1,64}$').hasMatch(aud)
+        ? aud
+        : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 // One coordinator per open vault. Sync serializes membership changes, pulls,
 // publications and writing leases; the room and Device sync page share it.
 // A second independent coordinator could start a conflicting operation against
@@ -133,6 +238,59 @@ class VaultSync {
     _timeUncertain = true;
   }
 
+  /// Tries the saved project the way pairing will use it, before a vault
+  /// depends on it. This device signs in with the login pairing would create
+  /// anyway, then makes one read Keep's rules allow and one they refuse. It
+  /// writes nothing to the database. The first step that fails throws what to
+  /// change in the Firebase console.
+  Future<void> checkProject() => _exclusive(() async {
+    if (await pairingCode() != null) {
+      throw StateError('This vault is already paired through its project.');
+    }
+    Future<_Reply?> step(String name, Future<_Reply> Function() call) async {
+      try {
+        return await call();
+      } on SyncRefused catch (e) {
+        if (name == 'outside') return null;
+        throw StateError(
+          projectProblem(
+            name,
+            e.status,
+            e.reason,
+            signedInto: _token == null ? null : tokenProject(_token!),
+            database: Uri.parse(_database).host.split('.').first,
+          ),
+        );
+      } on SocketException {
+        throw StateError(
+          name == 'sign-in'
+              ? 'Could not reach Firebase to sign in. Check this device’s connection.'
+              : 'Could not reach ${Uri.parse(_database).host}. Check the Realtime Database URL and this device’s connection.',
+        );
+      }
+    }
+
+    SyncDevice? device;
+    await step('sign-in', () async {
+      device = await _identity();
+      return (body: null, tag: null, status: 200);
+    });
+    Uri at(String path, [Map<String, String> more = const {}]) => Uri.parse(
+      '$_database/$path.json',
+    ).replace(queryParameters: {'auth': _token!, ...more});
+    // Keep's rules let a device look for its own vault before creating it.
+    await step(
+      'vault',
+      () => _request('GET', at('islands3/${device!.uid}/control')),
+    );
+    // They refuse every read outside a vault. Rules left open answer it.
+    final open = await step(
+      'outside',
+      () => _request('GET', at('', {'shallow': 'true'})),
+    );
+    if (open != null) throw StateError(projectProblem('outside', 200, null));
+  });
+
   int _expiresAtTick = 0;
   Future<void> _tail = Future<void>.value();
   Future<void> get settled => _tail;
@@ -186,6 +344,9 @@ class VaultSync {
   final _clock = Stopwatch()..start();
   int? _serverOffset;
   bool _timeUncertain = true;
+
+  /// This installation's member ID once it has signed in to the project.
+  String? get deviceId => _uid;
   Iterable<String> get otherMembers =>
       (_keys?.roster.members.keys ?? const <String>[]).where(
         (uid) => uid != _uid,
@@ -288,7 +449,7 @@ class VaultSync {
         final raw = utf8.decode(bytes.takeBytes());
         if (res.statusCode != 412 &&
             (res.statusCode < 200 || res.statusCode >= 300)) {
-          throw StateError('Sync $method failed (HTTP ${res.statusCode}).');
+          throw SyncRefused(method, res.statusCode, refusalReason(raw));
         }
         if (tag && res.statusCode == 200 && res.headers.value('etag') == null) {
           throw StateError(
@@ -620,7 +781,17 @@ class VaultSync {
   }
 
   Future<void> changeMember({String? add, String? remove}) =>
-      _exclusive(() => _changeLedger(add: add, remove: remove));
+      _exclusive(() async {
+        await _changeLedger(add: add, remove: remove);
+        // Providers still waiting for a removed device go with it.
+        final keys = _keys;
+        if (remove != null && keys != null) {
+          await _request(
+            'DELETE',
+            _url('objects/${_providerRef(keys.roster.address, remove)}'),
+          );
+        }
+      });
 
   Future<void> leave() => _exclusive(() async {
     _code ??= await pairingCode();

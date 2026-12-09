@@ -10,6 +10,7 @@ import 'package:keep/appearance.dart';
 import 'package:keep/studio.dart';
 import 'package:keep/vault.dart';
 import 'package:keep/backup.dart';
+import 'package:keep/providers.dart';
 import 'package:keep/sync.dart' show VaultSync;
 import 'package:keep/request_stats.dart';
 import 'package:keep/conversation.dart' show Inference;
@@ -860,6 +861,9 @@ void main() {
       await vault.db.execute(
         "INSERT INTO preferences VALUES('room.option.prepareWandering','on')",
       );
+      await vault.db.execute(
+        "INSERT INTO preferences VALUES('room.option.checkUpdates','on')",
+      );
       await vault.db.execute('INSERT INTO wandering VALUES(?,?,?,?)', [
         'f1',
         head,
@@ -894,7 +898,7 @@ void main() {
       });
       expect(
         await reopened.db.getOptional(
-          "SELECT 1 FROM preferences WHERE key='room.option.prepareWandering'",
+          "SELECT 1 FROM preferences WHERE key IN ('room.option.prepareWandering','room.option.checkUpdates')",
         ),
         isNull,
       );
@@ -925,6 +929,80 @@ void main() {
       await importVault(older, file, 'greenhouse glass pane');
       expect((await older.figure('f1')).name, 'Iris');
       expect((await older.figure('f1')).realTime, isFalse);
+    });
+  });
+
+  group('providers sent from another device', () {
+    Map<String, dynamic> row(String id, String key, {Object? endpoint}) => {
+      'config': {
+        'version': 1,
+        'id': id,
+        'name': 'Provider $id',
+        'endpoint': endpoint ?? 'https://api.example.com/v1/chat/completions',
+        'researched': '2026-12-09',
+        'sources': ['https://example.com/docs'],
+        'protocol': 'chat-completions',
+        'auth': 'bearer',
+        'stream': 'sse',
+        'parameters': ['max_tokens'],
+      },
+      'key': key,
+      'context': 32000,
+      'parallel': null,
+      'permissive': true,
+    };
+
+    test('this device adds the ones it lacks and keeps its own', () async {
+      final own = ProviderAccount.sent({'north': row('north', 'own-key')});
+      await ProviderAccount.adopt(own);
+      // What the sending device seals is exactly what it has saved.
+      final carried = await ProviderAccount.transferable();
+      expect(carried['north']['key'], 'own-key');
+      expect(carried['north']['permissive'], isTrue);
+
+      final result = await ProviderAccount.adopt(
+        ProviderAccount.sent(
+          jsonDecode(
+                jsonEncode({
+                  'north': row('north', 'sent-key'),
+                  'south': row('south', 'south-key'),
+                }),
+              )
+              as Map<String, dynamic>,
+        ),
+      );
+      expect(result.added, ['Provider south']);
+      expect(result.kept, ['Provider north']);
+      final saved = {
+        for (final a in await ProviderAccount.all()) a.config.id: a,
+      };
+      expect(saved['north']!.key, 'own-key');
+      expect(saved['south']!.key, 'south-key');
+      expect(saved['south']!.context, 32000);
+      expect(saved['south']!.permissive, isTrue);
+    });
+
+    test('a row that is not a provider connection is refused whole', () {
+      for (final bad in <Map<String, dynamic>>[
+        {'south': row('north', 'k')},
+        {'south': row('south', 'k', endpoint: 'http://example.com/v1')},
+        {'south': row('south', 'k\nInjected: header')},
+        {'south': {...row('south', 'k'), 'context': 'many'}},
+        {'south': {...row('south', 'k'), 'key': 7}},
+        {'south': 'provider'},
+        {
+          'south': {
+            ...row('south', 'k'),
+            'config': {...row('south', 'k')['config'] as Map, 'headers': {}},
+          },
+        },
+      ]) {
+        expect(
+          () => ProviderAccount.sent(bad),
+          throwsFormatException,
+          reason: '$bad',
+        );
+      }
     });
   });
 

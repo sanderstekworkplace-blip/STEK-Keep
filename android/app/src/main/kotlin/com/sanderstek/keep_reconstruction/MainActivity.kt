@@ -164,6 +164,20 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+        // Hands a Keep release download to the phone's browser. Only an address
+        // under Keep's own releases is accepted, whatever Dart sends.
+        MethodChannel(messenger, "keep/updates").setMethodCallHandler { call, reply ->
+            val link = call.arguments as? String
+            if (call.method != "open") reply.notImplemented()
+            else if (link == null || !link.startsWith("https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/")) {
+                reply.error("link", "That is not a Keep release download.", null)
+            } else try {
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link)))
+                reply.success(null)
+            } catch (error: Exception) {
+                reply.error("browser", "No app on this phone can open the download.", null)
+            }
+        }
         MethodChannel(messenger, "keep/weather").setMethodCallHandler { call, reply ->
             when {
                 call.method != "locate" -> reply.notImplemented()

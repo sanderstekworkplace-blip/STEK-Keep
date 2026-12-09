@@ -1,12 +1,26 @@
-# Keep — RC 1.0.12
+# Keep — RC 1.0.13
 
 ## Changes
+
+- **Save project tests your Firebase project.** In Device sync, **Save project** now signs in to the project and reads its database the way pairing will, and says which console step is missing: Authentication not set up, Email/Password sign-in turned off, a web API key Firebase does not recognize, no database at the URL, a key from a different project than the database, or database rules that are not Keep’s. Before, a missed step only showed when you chose **Create synced vault**, as “Sync POST failed (HTTP 400)”. Sync errors everywhere now carry the reason Firebase gave. **Test saved project** runs the same check again after you fix the console.
+
+- **Send your providers to a paired device.** Device sync has **Send providers** beside each paired device. It seals this device’s providers and their API keys so that only that device can open them and leaves them in your sync project. On the receiving device, Device sync offers **Add to this device** or **Discard**. A provider that device already has keeps its own settings and key. Either choice removes the sealed copy. Before, every provider and key had to be entered again on each device. Sync still does not carry providers by itself. Device sync now shows this device’s ID so you can tell the devices apart.
+
+- **Keep can tell you about a new version.** Settings → Updates shows the version you are running. **Check for a new version** asks GitHub which release is current and shows the install line for Windows or Ubuntu, or opens the download on Android. **Check when Keep opens** does that at every start and is off until you turn it on. Before this version Keep never contacted GitHub, and it still does not unless you press Check or turn the switch on.
+
+- **Ubuntu updates Keep with the rest of the system.** The one-line installer now adds Keep’s signed software source and installs Keep from it, so Ubuntu’s updater brings new versions by itself. If you already have Keep on Ubuntu, run the line once more. Ubuntu then asks that source, on GitHub Pages, for Keep’s package list whenever it looks for updates; the [Linux guide](docs/ubuntu-wayland.md) has the one line that turns this off. Before, you had to run the installer again for every release.
+
+- Messages on the Device sync page are brought into view. On a phone they used to appear below the last button, off the screen.
+
+Nothing in the vault changes. RC 1.0.12 opens the same vault.
+
+**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
+
+## RC 1.0.12
 
 - **Real date and time, per Figure.** A Figure can now know the real date and time. It is off for every Figure until you turn on **Real date and time** in Figure editor → Scene & world. With it on, Keep marks your messages with the date and time you sent them, the way a chat log does: the oldest message the Actor still reads, then one message each time half an hour has passed. The Figure is not told to mention it. On the two models we tried, a Figure gave the right date and time when asked and otherwise left the subject alone, except that the reply to a freshly marked message sometimes remarks on the hour. The marks go to your Actor’s provider with the conversation, and Last Request shows them. What If rooms never get the real date or time. A Figure without the switch is told nothing about the present, as before.
 
 - **This version upgrades your vault.** The first time RC 1.0.12 opens a vault it adds the new switch to every Figure, turned off. Nothing else in the vault changes. From then on RC 1.0.11 and earlier refuse to open that vault, so update Keep on every device you use. Backups written by this version cannot be opened by an older one. Backups from older versions still restore, with the switch off. If you want a way back, save a vault backup before you update.
-
-**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
 
 ## RC 1.0.11
 

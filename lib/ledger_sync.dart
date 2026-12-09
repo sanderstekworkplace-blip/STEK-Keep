@@ -231,6 +231,94 @@ extension ProtectedVault on VaultSync {
     await _drop('.invite');
   });
 
+  // Providers for one paired device. A provider's connection and API key
+  // otherwise stay on the device that entered them, so this is an explicit
+  // act by the owner on a member device, addressed to another member. The
+  // payload is sealed to the recipient's own exchange key, which no other
+  // member and not the project holds, and signed by the sender so the
+  // recipient can tell a member wrote it: a provider row names where
+  // conversations are sent. It waits at one fixed place per recipient under
+  // objects, which the published rules already let a member create and
+  // delete. History never references it and pruning never visits it. The
+  // recipient removes it once the owner has added or discarded it.
+  String _providerRef(String address, String uid) =>
+      commitment(['providers', address, uid]);
+
+  Future<void> sendProviders(String uid, Map<String, dynamic> accounts) =>
+      _exclusive(() async {
+        await _converge();
+        final keys =
+            _keys ?? (throw StateError('Open a protected vault first.'));
+        final admission =
+            keys.roster.members[uid] ??
+            (throw StateError('That device is no longer paired.'));
+        final device = await _identity();
+        if (uid == device.uid) throw StateError('Choose another device.');
+        final sent = await sealTransfer(
+          device,
+          keys.roster.address,
+          admission,
+          accounts,
+        );
+        final ref = _providerRef(keys.roster.address, uid);
+        // An object can be created or deleted, never rewritten.
+        await _request('DELETE', _url('objects/$ref'));
+        await _storeBlob('objects', ref, jsonEncode(sent));
+      });
+
+  /// Providers another member sent to this device, or null when none wait.
+  Future<({String from, Map<String, dynamic> accounts})?> waitingProviders() =>
+      _exclusive(() async {
+        await _converge();
+        final keys = _keys;
+        if (keys == null) return null;
+        final device = await _identity();
+        final stored = (await _get(
+          'objects/${_providerRef(keys.roster.address, device.uid)}',
+        )).body;
+        if (stored == null) return null;
+        final parts = switch (stored) {
+          {'parts': List parts}
+              when parts.isNotEmpty &&
+                  parts.length <= 16 &&
+                  parts.every((p) => p is String) =>
+            parts,
+          _ => throw const FormatException('Invalid provider transfer.'),
+        };
+        final sent = jsonDecode(parts.join());
+        if (sent is! List || sent.isEmpty || sent[0] is! String) {
+          throw const FormatException('Invalid provider transfer.');
+        }
+        final from = sent[0] as String;
+        final author =
+            keys.roster.members[from] ??
+            (throw StateError(
+              'These providers were sent by a device that is no longer paired. Discard them.',
+            ));
+        final opened = await openTransfer(
+          device,
+          keys.roster.address,
+          author,
+          sent,
+        );
+        if (opened is! Map || opened.length > 64) {
+          throw const FormatException('Invalid provider transfer.');
+        }
+        return (from: from, accounts: opened.cast<String, dynamic>());
+      });
+
+  /// Removes the transfer addressed to [uid], or to this device.
+  Future<void> clearProviders([String? uid]) => _exclusive(() async {
+    await _converge();
+    final keys = _keys;
+    if (keys == null) return;
+    final ref = _providerRef(
+      keys.roster.address,
+      uid ?? (await _identity()).uid,
+    );
+    await _request('DELETE', _url('objects/$ref'));
+  });
+
   Future<void> _credentialsForProject(String url, String key) async {
     if (await project() == url && _webKey == key) return;
     if (_database.isNotEmpty && _database != url) {

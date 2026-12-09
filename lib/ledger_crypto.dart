@@ -106,6 +106,55 @@ Future<dynamic> _open(List<int> key, List binding, String encoded) async {
   return jsonDecode(utf8.decode(Uint8List.sublistView(data, 4, 4 + len)));
 }
 
+// A transfer carries something one member hands to one other member outside
+// the shared history: today, provider connections with their API keys. It is
+// sealed to the recipient's exchange key, so no other member and no one with
+// the project can read it. X-Wing lets anyone encrypt to a public recipient,
+// so the sender also signs the sealed box. The recipient checks that signature
+// against the roster before trusting what the box says.
+Future<List<String>> sealTransfer(
+  SyncDevice from,
+  String address,
+  String recipient,
+  Object value,
+) async {
+  final to = admissionFields(recipient);
+  final (kem, secret) = kemSeal(wireBytes(to[3]));
+  final sender = wire64(kem);
+  final binding = ['transfer', address, to[1], from.uid, sender];
+  final box = await sealField(secret, binding, value);
+  return [
+    from.uid,
+    sender,
+    box,
+    await signRecord(from, [...binding, commitment(box)]),
+  ];
+}
+
+Future<dynamic> openTransfer(
+  SyncDevice to,
+  String address,
+  String author,
+  List sent,
+) async {
+  final by = admissionFields(author);
+  if (sent case [
+    String from,
+    String sender,
+    String box,
+    String signature,
+  ] when from == by[1]) {
+    final binding = ['transfer', address, to.uid, from, sender];
+    await verifyRecord(by[2], [...binding, commitment(box)], signature);
+    return openField(
+      kemOpen(to.exchange, wireBytes(sender)),
+      binding,
+      box,
+    );
+  }
+  throw const FormatException('Invalid transfer.');
+}
+
 List<String> admissionFields(String value) {
   final parts = value.split('.');
   if (parts.length != 4 ||

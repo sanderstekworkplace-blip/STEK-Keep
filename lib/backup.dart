@@ -86,7 +86,7 @@ Future<void> _copyTables(
     } else if (table == 'preferences') {
       args.add(providers);
       where =
-          """WHERE key != 'room.option.prepareWandering' AND (key NOT LIKE 'model.%' OR
+          """WHERE key NOT IN ('room.option.prepareWandering','room.option.checkUpdates') AND (key NOT LIKE 'model.%' OR
         CASE WHEN json_valid(value) THEN json_extract(value,'\$.endpoint') IN $allowed
         AND substr(key,instr(key,'["'))=json_array(json_extract(value,'\$.endpoint'),json_extract(value,'\$.model')) END)""";
     }
