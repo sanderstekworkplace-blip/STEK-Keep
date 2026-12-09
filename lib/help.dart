@@ -47,6 +47,8 @@ const _topics = {
         'Choose a system voice, a local Pocket TTS clone from a WAV, Google Cloud or xAI. Selecting a cloud service sends the text you play to that service. Set its voice and speed and enter its credential on this device. Stop interrupts playback and drops queued passages. Model files download on demand. On Windows, the microphone in the composer records local dictation after Parakeet setup. Hold the microphone button to choose an input. Finish dictation to put its words in the draft. On Android, use the microphone supplied by your chosen keyboard. Its language support and data handling depend on that keyboard.',
     'Weather':
         'In Settings → Weather choose the town and units for the open Figure. Android can use approximate location when you tap the location button. The forecast provider receives rounded coordinates. Current temperature and conditions can reach the Actor.',
+    'Date and time':
+        'A Figure is told nothing about the real date or time unless you turn on Real date and time in Figure editor → Scene & world. It is off for every Figure until you do. With it on, Keep marks your messages with the date and time you sent them, like a chat log: the oldest message the Actor still reads, and after that a message sent in a later half hour than your one before it. The mark uses this device’s clock and time zone. It is sent to the Actor’s provider with the conversation, and Last Request shows it. Most replies are written without a new mark, so the Figure can be up to half an hour behind. A reply to a freshly marked message is the one most likely to remark on the hour. What If rooms never get the real date or time.',
   },
   'Models & data': {
     'Models, providers and charges':

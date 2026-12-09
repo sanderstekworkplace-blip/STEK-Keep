@@ -65,7 +65,7 @@ So the builds on this page are the only official ones. An app called Keep in eit
 
 ## Current version
 
-**RC 1.0.11 · Build 2073.** On a phone or a touch screen, the conversation now scrolls from wherever your finger lands. Before, after scrolling up, a swipe that began on one of your own messages did nothing until the phone was rotated. [Downloads and installation instructions for Windows, Android and Ubuntu](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/tag/v1.0.11).
+**RC 1.0.12 · Build 2074.** A Figure can now know the real date and time. It is off for every Figure until you turn on **Real date and time** in Figure editor → Scene & world; a Figure without it is told nothing about the present. This version upgrades your vault the first time it opens, and older versions then refuse that vault, so update Keep on every device you use. Save a vault backup first if you want a way back. [Downloads and installation instructions for Windows, Android and Ubuntu](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/tag/v1.0.12).
 
 ### Windows
 
@@ -81,11 +81,11 @@ Keep’s Windows build carries no signature from a certificate authority Microso
 
 ### Android
 
-ARM64 means your Android phone or tablet. Download [Keep-RC-1.0.11-Android-arm64.apk](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.11/Keep-RC-1.0.11-Android-arm64.apk) on it, open the file and allow the install. Keep needs Android 7 or later.
+ARM64 means your Android phone or tablet. Download [Keep-RC-1.0.12-Android-arm64.apk](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.12/Keep-RC-1.0.12-Android-arm64.apk) on it, open the file and allow the install. Keep needs Android 7 or later.
 
 Google is phasing in developer verification, and Keep’s APK isn’t registered with it. If your phone refuses the install, two routes still work.
 
-- **ADB, from a computer.** Turn on USB debugging, connect the phone and run `adb install -r Keep-RC-1.0.11-Android-arm64.apk`. No waiting period.
+- **ADB, from a computer.** Turn on USB debugging, connect the phone and run `adb install -r Keep-RC-1.0.12-Android-arm64.apk`. No waiting period.
 - **Google’s advanced flow, on the phone.** Turn on **Allow apps from unverified developers** in Developer options, wait out Google’s 24 hours, then tap **Install anyway**.
 
 On a Samsung Galaxy, turn off Auto Blocker first. [Every step for all three routes](docs/android-install.md)
@@ -98,11 +98,11 @@ On a Samsung Galaxy, turn off Auto Blocker first. [Every step for all three rout
   wget -qO- https://github.com/sanderstekworkplace-blip/STEK-Keep/raw/main/Install-Ubuntu.sh | sh
   ```
 
-  It downloads the package, checks it against its published checksum and hands it to `apt`. [Download the package yourself](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.11/Keep-RC-1.0.11-Ubuntu-amd64.deb).
+  It downloads the package, checks it against its published checksum and hands it to `apt`. [Download the package yourself](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.12/Keep-RC-1.0.12-Ubuntu-amd64.deb).
 - **Fedora.** Take that same `.deb`, feed it to `alien`, and out comes an RPM. You get to see how it likes your Fedora install.
 - **Arch.** Here's the source. We considered saving you an afternoon, then remembered you masochists picked Arch on purpose.
 
-We'll help if the Ubuntu build breaks. Bring the first useful error. Fedora and Arch packaging belongs to whoever takes it on. [Install, convert or build RC 1.0.11](docs/ubuntu-wayland.md).
+We'll help if the Ubuntu build breaks. Bring the first useful error. Fedora and Arch packaging belongs to whoever takes it on. [Install, convert or build RC 1.0.12](docs/ubuntu-wayland.md).
 
 ## What you can do
 
@@ -110,6 +110,7 @@ We'll help if the Ubuntu build breaks. Bring the first useful error. Fedora and 
 - Create Figures with their own identity, voice, album, setting, lore, reply rules and relationship context.
 - Choose an Actor to write dialogue and an optional Director to reflect, maintain diaries and record memories.
 - Choose **+ → Create What If** in the composer and enter a premise to open a separate room. You can return to the original conversation from **Figures**.
+- Let a Figure know the real date and time, or leave it in its own world. **Real date and time** is a switch on each Figure and starts off.
 - Pin memories, revisit branches, regenerate replies and attach pictures when your model supports them.
 - Stop a reply that is taking too long. Your message stays, so you can change the Actor model and retry.
 - Get your reply first. When your provider takes one request at a time, Keep sets its own background recollection aside the moment you send.

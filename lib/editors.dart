@@ -368,6 +368,7 @@ class _FigureEditorState extends State<FigureEditor>
   Map<PortraitVariant, Rect> portraitCrops = {};
   String? portraitProblem;
   late bool afterDark = f.afterDark, shareBirthday = f.shareBirthday;
+  late bool realTime = f.realTime;
   late String sex = f.sex;
   late String section = widget.section;
   String loreSample = '';
@@ -408,6 +409,7 @@ class _FigureEditorState extends State<FigureEditor>
       'about': f.about,
       'afterDark': afterDark ? 'on' : '',
       'shareBirthday': shareBirthday ? 'on' : '',
+      'realTime': realTime ? 'on' : '',
     }),
     afterDark: widget.afterDarkPrompt,
     replyLanguage: widget.replyLanguage,
@@ -560,6 +562,7 @@ class _FigureEditorState extends State<FigureEditor>
         if (afterDark != f.afterDark) 'afterDark': afterDark ? 'on' : '',
         if (shareBirthday != f.shareBirthday)
           'shareBirthday': shareBirthday ? 'on' : '',
+        if (realTime != f.realTime) 'realTime': realTime ? 'on' : '',
       },
       expected: widget.creating ? null : f.soul,
       opened: widget.creating ? null : openedFields,
@@ -674,6 +677,14 @@ class _FigureEditorState extends State<FigureEditor>
             (value) => setState(() => afterDark = value),
             padding: EdgeInsets.zero,
           ),
+          if (f.roomLabel == null)
+            switchRow(
+              'Real date and time',
+              realTime,
+              (value) => setState(() => realTime = value),
+              detail: 'This Figure sees when your messages were sent',
+              padding: EdgeInsets.zero,
+            ),
           field('scene'),
           field('narration'),
           field('knowledge'),

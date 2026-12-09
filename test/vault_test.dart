@@ -10,6 +10,7 @@ import 'package:keep/appearance.dart';
 import 'package:keep/studio.dart';
 import 'package:keep/vault.dart';
 import 'package:keep/backup.dart';
+import 'package:keep/sync.dart' show VaultSync;
 import 'package:keep/request_stats.dart';
 import 'package:keep/conversation.dart' show Inference;
 import 'package:sqlite3/sqlite3.dart' as sqlite;
@@ -397,6 +398,7 @@ void main() {
     );
     await previous.db.execute('ALTER TABLE wandering DROP COLUMN body');
     await previous.db.execute('ALTER TABLE messages DROP COLUMN directed');
+    await previous.db.execute('ALTER TABLE figures DROP COLUMN realTime');
     await previous.db.execute('DROP TABLE room_state');
     await previous.db.execute('INSERT INTO wandering VALUES(?,?,?)', [
       'f1',
@@ -423,6 +425,58 @@ void main() {
       isNull,
     );
   });
+
+  test(
+    'schema 22 gains the real time switch and still publishes its edits',
+    () async {
+      final previous = await Vault.open();
+      await insertFigure(previous, 'f1', 'Nell');
+      await previous.db.writeTransaction((tx) async {
+        await tx.execute(
+          'CREATE TABLE sync_rows(kind TEXT,id TEXT,figure TEXT NOT NULL,v INTEGER NOT NULL,writer TEXT NOT NULL,gone INTEGER NOT NULL,dirty INTEGER NOT NULL, PRIMARY KEY(kind,id))',
+        );
+        await VaultSync.trackContent(tx);
+        // Return the paired vault to what schema 22 held.
+        final current =
+            (await tx.get(
+                  "SELECT sql FROM sqlite_master WHERE name='sync_figures_UPDATE'",
+                ))['sql']
+                as String;
+        expect(current, contains('shareBirthday,realTime,'));
+        await tx.execute('DROP TRIGGER sync_figures_UPDATE');
+        await tx.execute('ALTER TABLE figures DROP COLUMN realTime');
+        await tx.execute(
+          current.replaceFirst('shareBirthday,realTime,', 'shareBirthday,'),
+        );
+        await tx.execute('UPDATE sync_rows SET dirty=0');
+        await tx.execute('PRAGMA user_version=22');
+      });
+      await previous.close();
+      final upgraded = await studio();
+      expect((await upgraded.figure('f1')).realTime, isFalse);
+      expect(
+        await upgraded.db.get(
+          "SELECT v,dirty FROM sync_rows WHERE kind='figures' AND id='f1'",
+        ),
+        {'v': 1, 'dirty': 0},
+      );
+      await upgraded.db.execute(
+        "UPDATE figures SET realTime='on' WHERE id='f1'",
+      );
+      expect((await upgraded.figure('f1')).realTime, isTrue);
+      expect(
+        await upgraded.db.get(
+          "SELECT v,dirty FROM sync_rows WHERE kind='figures' AND id='f1'",
+        ),
+        {'v': 2, 'dirty': 1},
+      );
+      expect(await upgraded.db.getAll('PRAGMA foreign_key_check'), isEmpty);
+      expect(
+        (await upgraded.db.get('PRAGMA user_version')).values.first,
+        vaultVersion,
+      );
+    },
+  );
 
   test(
     'latest conversation supplies the first room until this device visits a chat',
@@ -812,6 +866,7 @@ void main() {
         1,
         'Only on this device.',
       ]);
+      await vault.db.execute("UPDATE figures SET realTime='on' WHERE id='f1'");
       final file = File('${root.path}/temp/strong.keepvault');
       await exportVault(
         vault,
@@ -831,6 +886,7 @@ void main() {
       final reopened = await Vault.active();
       addTearDown(reopened.close);
       expect((await reopened.figure('f1')).head, head);
+      expect((await reopened.figure('f1')).realTime, isTrue);
       expect((await reopened.history('f1', head)).single.directed, isTrue);
       expect((await reopened.db.get('SELECT slot,body FROM wandering')), {
         'slot': 1,
@@ -854,6 +910,21 @@ void main() {
         (await reopened.db.get('PRAGMA user_version')).values.first,
         vaultVersion,
       );
+      // An archive 21 has no real time column. Its Figures restore with the
+      // switch off.
+      final archive = sqlite.sqlite3.open(file.path);
+      try {
+        archive.execute("PRAGMA key='greenhouse glass pane'");
+        archive.execute('ALTER TABLE figures DROP COLUMN realTime');
+        archive.execute('PRAGMA user_version=21');
+      } finally {
+        archive.close();
+      }
+      final older = await Vault.open(profile: 'restore-223456789abc');
+      addTearDown(older.close);
+      await importVault(older, file, 'greenhouse glass pane');
+      expect((await older.figure('f1')).name, 'Iris');
+      expect((await older.figure('f1')).realTime, isFalse);
     });
   });
 

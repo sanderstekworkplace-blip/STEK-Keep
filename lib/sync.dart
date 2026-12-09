@@ -3,7 +3,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, ValueNotifier, visibleForTesting;
 import 'package:sqlite_async/sqlite_async.dart';
 import 'vault.dart';
 import 'barghest.dart';
@@ -323,6 +324,9 @@ class VaultSync {
   // trigger's scope: the active head & Figure identity remain separate edits.
   // See a9723c5 and a1e8402 for the move to deletion settlement and the unified
   // ledger; paired schemas and triggers need inspection when fields change.
+  @visibleForTesting
+  static Future<void> trackContent(SqliteWriteContext tx) => _trackContent(tx);
+
   static Future<void> _trackContent(SqliteWriteContext tx) async {
     for (final MapEntry(key: kind, value: cols) in _columns.entries) {
       final table = kind == 'heads' ? 'figures' : kind, key = _recordKey(kind);

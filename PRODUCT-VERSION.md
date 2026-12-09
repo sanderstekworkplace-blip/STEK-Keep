@@ -1,10 +1,16 @@
-# Keep — RC 1.0.11
+# Keep — RC 1.0.12
 
 ## Changes
 
-- On a phone or a touch screen, the conversation scrolls from wherever the finger lands. Before, once the conversation had been scrolled, a swipe that began on one of your own messages could do nothing at all. Swipes that began on a reply still worked, so the chat seemed to stick after scrolling up, and it stayed that way until the phone was rotated. Your messages are selectable as before.
+- **Real date and time, per Figure.** A Figure can now know the real date and time. It is off for every Figure until you turn on **Real date and time** in Figure editor → Scene & world. With it on, Keep marks your messages with the date and time you sent them, the way a chat log does: the oldest message the Actor still reads, then one message each time half an hour has passed. The Figure is not told to mention it. On the two models we tried, a Figure gave the right date and time when asked and otherwise left the subject alone, except that the reply to a freshly marked message sometimes remarks on the hour. The marks go to your Actor’s provider with the conversation, and Last Request shows them. What If rooms never get the real date or time. A Figure without the switch is told nothing about the present, as before.
+
+- **This version upgrades your vault.** The first time RC 1.0.12 opens a vault it adds the new switch to every Figure, turned off. Nothing else in the vault changes. From then on RC 1.0.11 and earlier refuse to open that vault, so update Keep on every device you use. Backups written by this version cannot be opened by an older one. Backups from older versions still restore, with the switch off. If you want a way back, save a vault backup before you update.
 
 **Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
+
+## RC 1.0.11
+
+- On a phone or a touch screen, the conversation scrolls from wherever the finger lands. Before, once the conversation had been scrolled, a swipe that began on one of your own messages could do nothing at all. Swipes that began on a reply still worked, so the chat seemed to stick after scrolling up, and it stayed that way until the phone was rotated. Your messages are selectable as before.
 
 ## RC 1.0.10
 

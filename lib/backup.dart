@@ -70,6 +70,10 @@ Future<void> _copyTables(
       projection = columns
           .map((c) => c == 'directed' ? '0 AS directed' : c)
           .join(',');
+    } else if (table == 'figures' && archiveVersion < 22) {
+      projection = columns
+          .map((c) => c == 'realTime' ? "'' AS realTime" : c)
+          .join(',');
     } else if (table == 'routes' || table == 'directors') {
       args.add(providers);
       projection = columns
@@ -106,8 +110,9 @@ Future<void> _copyTables(
 // The application id identifies a portable Keep archive independently of the
 // encrypted live database. Archive 19 had no marker. Archive 20 added it,
 // and archive 21 records which user turns directed a What If scene.
+// Archive 22 carries each Figure's real date and time switch.
 const _archiveId = 0x4b56504b;
-const _archiveVersion = 21;
+const _archiveVersion = 22;
 
 // SQLite owns the encrypted copy at both ends. The write lock spans ATTACH,
 // copy and DETACH because a worker connection's attached database is local to
@@ -266,7 +271,7 @@ Future<void> importVault(Vault empty, File source, String passphrase) async {
     // different restore contract. Accept only what exportVault writes.
     final version = (await t.get('PRAGMA archive.user_version')).values.first;
     final marker = (await t.get('PRAGMA archive.application_id')).values.first;
-    if (!{19, 20, _archiveVersion}.contains(version) ||
+    if (!{19, 20, 21, _archiveVersion}.contains(version) ||
         version != 19 && marker != _archiveId ||
         version == 19 &&
             (marker != 0 ||

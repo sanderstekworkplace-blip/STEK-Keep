@@ -55,6 +55,55 @@ void main() {
       );
     },
   );
+  test('a partner turn is stamped when its half hour changes', () {
+    int at(int day, int hour, int minute) =>
+        DateTime(2026, 12, day, hour, minute).microsecondsSinceEpoch;
+    Message user(String id, int created) =>
+        Message(id, null, 'user', 'Hello $id', const [], created);
+    Message reply(String id, int created) =>
+        Message(id, null, 'assistant', '*I nod.*', const [], created);
+    final history = [
+      user('u1', at(8, 21, 14)),
+      reply('a1', at(8, 21, 15)),
+      user('u2', at(8, 21, 29)),
+      reply('a2', at(8, 21, 29)),
+      user('u3', at(8, 21, 31)),
+      reply('a3', at(8, 21, 32)),
+      user('u4', at(9, 0, 5)),
+    ];
+    List<String> wire(Figure f, List<Message> recent) => [
+      for (final m in conversationMessages(f, [], (
+        recent: recent,
+        recalled: null,
+      )).skip(1))
+        m['content']!,
+    ];
+    final nell = Figure.fromRow({'name': 'Nell', 'realTime': 'on'});
+    expect(wire(nell, history), [
+      '[Tue 8 Dec 2026, 9:14 PM]\n\nHello u1',
+      '*I nod.*',
+      'Hello u2',
+      '*I nod.*',
+      '[Tue 8 Dec 2026, 9:31 PM]\n\nHello u3',
+      '*I nod.*',
+      '[Wed 9 Dec 2026, 12:05 AM]\n\nHello u4',
+    ]);
+    // The oldest partner turn still in context carries the time.
+    expect(wire(nell, history.sublist(2, 4)).first, startsWith('[Tue 8 Dec'));
+    expect(
+      turnStamp(DateTime(2027, 1, 3, 12, 0)),
+      '[Sun 3 Jan 2027, 12:00 PM]',
+    );
+    final scene = Figure.fromRow({
+      'name': 'Nell',
+      'scenarioTitle': 'Station',
+      'realTime': 'on',
+    });
+    expect(wire(scene, history).join(), isNot(contains('2026')));
+    // Off unless the owner turns it on for this Figure.
+    final off = Figure.fromRow({'name': 'Nell'});
+    expect(wire(off, history).join(), isNot(contains('2026')));
+  });
   test('a Figure is shown its reply form; a What If keeps its rules', () {
     final figure = figureIdentity(Figure.fromRow({'name': 'Nell'}));
     expect(figure, contains('Your replies look like this'));
@@ -63,7 +112,10 @@ void main() {
     final scene = figureIdentity(
       Figure.fromRow({'name': 'Nell', 'scenarioTitle': 'At the station'}),
     );
-    expect(scene, contains('Reply format\nWrite spoken dialogue as plain text.'));
+    expect(
+      scene,
+      contains('Reply format\nWrite spoken dialogue as plain text.'),
+    );
     expect(scene, isNot(contains('Your replies look like this')));
     // Reflection and wandering thoughts carry neither.
     final director = figureIdentity(
@@ -98,10 +150,7 @@ void main() {
       final random = Random(42);
       for (var i = 0; i < 500; i++) {
         final s = String.fromCharCodes(
-          List.generate(
-            random.nextInt(200),
-            (_) => random.nextInt(0x10000),
-          ),
+          List.generate(random.nextInt(200), (_) => random.nextInt(0x10000)),
         );
         expect(utf8Length(s), utf8.encode(s).length);
       }
@@ -129,8 +178,14 @@ void main() {
           'greenhouse, glasshouse | The north door sticks in winter.\n'
           'cafe | The espresso machine is broken.\n'
           r'regex:\bfrost\b | Frost is expected tonight.';
-      final first = matchingLore(lore, 'The GLASSHOUSE smells of Café').toList();
-      final second = matchingLore(lore, 'The GLASSHOUSE smells of Café').toList();
+      final first = matchingLore(
+        lore,
+        'The GLASSHOUSE smells of Café',
+      ).toList();
+      final second = matchingLore(
+        lore,
+        'The GLASSHOUSE smells of Café',
+      ).toList();
       expect(first, [
         'The north door sticks in winter.',
         'The espresso machine is broken.',
@@ -148,20 +203,21 @@ void main() {
     });
     test('regex alternation keeps the final spaced separator', () {
       const lore = r'regex:cat|dog | A pet is nearby.';
-      expect(matchingLore(lore, 'a dog barks').toList(), [
-        'A pet is nearby.',
-      ]);
+      expect(matchingLore(lore, 'a dog barks').toList(), ['A pet is nearby.']);
     });
   });
 
   group('memory selection', () {
-    List<Message> history(String text) => [
-      Message('m1', null, 'user', text),
-    ];
+    List<Message> history(String text) => [Message('m1', null, 'user', text)];
     test('trigger regex decides retrieval; pinned always survives', () {
       final memories = [
-        const Memory('a', 'Observed event', 'unrelated words here', false,
-            trigger: r'\bumbrella\b'),
+        const Memory(
+          'a',
+          'Observed event',
+          'unrelated words here',
+          false,
+          trigger: r'\bumbrella\b',
+        ),
         const Memory('b', 'Established fact', 'pinned fact', true),
         const Memory('c', 'Observed event', 'the umbrella stayed dry', false),
       ];

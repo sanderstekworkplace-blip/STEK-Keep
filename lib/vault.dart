@@ -20,7 +20,7 @@ final _random = Random.secure();
 // or pretending that old data is empty. A previous destructive schema upgrade
 // was repaired in a9723c5; populated upgrade/restore evidence matters more than
 // a fresh database opening successfully.
-const vaultVersion = 22;
+const vaultVersion = 23;
 const _roomStateSchema = '''
 CREATE TABLE room_state(figure TEXT PRIMARY KEY REFERENCES figures ON DELETE CASCADE,
   opened INTEGER NOT NULL, directing INTEGER NOT NULL DEFAULT 0)''';
@@ -186,15 +186,42 @@ class Vault {
               [randomId(), randomId(32)],
             );
           });
-        } else if (version == 20 || version == 21) {
+        } else if (version >= 20 && version < vaultVersion) {
           await db.writeTransaction((tx) async {
             if (version == 20) {
               await tx.execute('ALTER TABLE wandering ADD COLUMN body TEXT');
             }
+            if (version < 22) {
+              await tx.execute(
+                'ALTER TABLE messages ADD COLUMN directed INTEGER NOT NULL DEFAULT 0',
+              );
+              await tx.execute(_roomStateSchema);
+            }
+            // Schema 23 adds the Figure's real date and time switch, off for
+            // every existing Figure. Adding a column leaves the table and
+            // its child references in place. A paired vault's update trigger
+            // names the columns that publish a Figure edit, so it is created
+            // again with the new column. An unpaired vault has no trigger.
             await tx.execute(
-              'ALTER TABLE messages ADD COLUMN directed INTEGER NOT NULL DEFAULT 0',
+              "ALTER TABLE figures ADD COLUMN realTime TEXT NOT NULL DEFAULT '' CHECK(realTime IN ('','on'))",
             );
-            await tx.execute(_roomStateSchema);
+            final tracked = await tx.getOptional(
+              "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='sync_figures_UPDATE'",
+            );
+            if (tracked != null) {
+              final old = tracked['sql'] as String;
+              final sql = old.replaceFirst(
+                'shareBirthday,',
+                'shareBirthday,realTime,',
+              );
+              if (sql == old) {
+                throw StateError(
+                  'This vault tracks Figure edits in a form this version cannot upgrade.',
+                );
+              }
+              await tx.execute('DROP TRIGGER sync_figures_UPDATE');
+              await tx.execute(sql);
+            }
             await tx.execute('PRAGMA user_version=$vaultVersion');
           });
         } else if (version != vaultVersion) {
@@ -895,7 +922,7 @@ const figureFieldLabels = {
   'knowledge': ('Who knows what', 2),
   'lore': ('World lore', 2),
 };
-const figureOptionColumns = ['afterDark', 'shareBirthday'];
+const figureOptionColumns = ['afterDark', 'shareBirthday', 'realTime'];
 const memoryDefaults = {
   'trigger': '',
   'horizon': 'Weekly',
@@ -1122,6 +1149,7 @@ class Figure {
   bool get followsDefault => _row['route_owner'] != id;
   bool get afterDark => _row['afterDark'] == 'on';
   bool get shareBirthday => _row['shareBirthday'] == 'on';
+  bool get realTime => _row['realTime'] == 'on';
   String get userDisplayName => userName.isEmpty ? 'You' : userName;
   String get partner => nickname.isNotEmpty && nickname.toLowerCase() != 'you'
       ? nickname

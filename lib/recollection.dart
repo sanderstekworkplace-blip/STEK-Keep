@@ -284,6 +284,27 @@ List<Map<String, String>> conversationMessages(
     ...continuity(memories, slice.recalled),
     ...lore,
   ];
+  // A Figure with Real date and time on learns them the way a chat log shows
+  // them; any other Figure is told nothing about the present. A stamp
+  // is the stored time of the partner's own message, so a completed turn never
+  // changes bytes. It appears on the oldest partner turn in context and then
+  // only when the half hour has changed since the partner's previous turn.
+  // Most requests therefore carry no stamp on the current input. The clock
+  // stays out of the per-turn context block and off the Figure's own turns:
+  // the block is the newest thing the Actor reads, and a stamp on its turns
+  // would teach it to write one. A What If keeps its own fictional time.
+  String? slot;
+  String? stamp(Message m) {
+    if (!f.realTime || f.roomLabel != null || m.role != 'user') return null;
+    if (m.created <= 0) return null;
+    final at = DateTime.fromMicrosecondsSinceEpoch(m.created);
+    final half =
+        '${at.year}-${at.month}-${at.day} ${at.hour * 2 + at.minute ~/ 30}';
+    if (half == slot) return null;
+    slot = half;
+    return turnStamp(at);
+  }
+
   return [
     {
       'role': 'system',
@@ -300,6 +321,7 @@ List<Map<String, String>> conversationMessages(
         {
           'role': m.role,
           'content': [
+            ?stamp(m),
             if (m == turn && circumstances.isNotEmpty) ...[
               'Context supplied by Keep for this turn',
               ...circumstances,
@@ -320,6 +342,17 @@ List<Map<String, String>> conversationMessages(
           ].join('\n\n'),
         },
   ];
+}
+
+// Figures only. The stamp is numbers and abbreviations: a word such as
+// “evening” or “night” is scene vocabulary and draws narration of the light.
+String turnStamp(DateTime at) {
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  final month = _birthdayMonths.split(' ')[at.month - 1].substring(0, 3);
+  final hour = at.hour % 12 == 0 ? 12 : at.hour % 12;
+  final minute = at.minute.toString().padLeft(2, '0');
+  return '[${days[at.weekday - 1]} ${at.day} $month ${at.year}, '
+      '$hour:$minute ${at.hour < 12 ? 'AM' : 'PM'}]';
 }
 
 String recollectionBasis(List<Message> messages) => sha256
