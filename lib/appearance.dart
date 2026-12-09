@@ -492,11 +492,17 @@ Future<T?> editText<T>(
   bool secret = false,
   String? restoreDefault,
   String? identifier = 'keep.editor.text',
+  String? note,
 }) {
   assert(prompt || !enterSends);
   var text = initial;
   var revision = 0;
-  final decoration = InputDecoration(labelText: label, hintText: hint);
+  final decoration = InputDecoration(
+    labelText: label,
+    hintText: hint,
+    helperText: note,
+    helperMaxLines: 4,
+  );
   return editDraft<T>(
     context,
     title,

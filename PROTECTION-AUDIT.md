@@ -9,7 +9,7 @@ A device-local vault, encrypted content backup, synced vault and editable Figure
 | Material | Encrypted backup | Barghest sync | Editable Figure ZIP |
 | --- | --- | --- | --- |
 | Authored Figure text, original album photos and approved source documents | Yes | Yes | Yes |
-| Transcript, branch ancestry/head, diaries, memories, omissions, recollection, attachments, thought assets and coverage | Yes | Yes (portable records, head and era projections) | No |
+| Transcript, branch ancestry/head, diaries, memories, omissions, recollection, attachments, thought assets and coverage | Yes | Yes (portable records, head and era projections) | No. The one exception is the [readable transcript](#readable-transcript-in-an-editable-figure) the owner switches on for a single export |
 | Figure voice reference sample, saved crop variants, weather place | Yes | Yes | No (original editable album artwork only) |
 | Shared user profile, per-Figure After Dark, birthday-sharing and Real date and time switches | Yes | Yes | No |
 | Declared date of birth and local preferences | Yes, in the encrypted preferences projection (subject to model-preference filtering) | No, except the explicit preference allowlist below | No |
@@ -26,6 +26,22 @@ A device-local vault, encrypted content backup, synced vault and editable Figure
 The backup includes a broader preferences projection than sync. A setting that is local *for replication* is not necessarily excluded from a password-encrypted backup. The sync allowlist contains explicit palette, top-portrait fit, After Dark direction, reply language, the legacy display-only wandering preference, quiet-hour times and curated Actor/Director lists. Missing rows inherit the current default and do not publish it. Device geometry, birthdate, per-device speech/dictation settings, cached offering controls and paths are not synced.
 
 Sources: [vault projections](lib/vault.dart), [backup](lib/backup.dart), [sync allowlist](lib/sync.dart), [Figure ZIP](lib/figure_file.dart).
+
+### Readable transcript in an editable Figure
+
+**Export editable Figure** asks on every export whether to include the current conversation as a readable transcript. The switch is off each time the dialog opens and the choice is not stored. Leave the option off to share with RC 1.0.13. Turn it on to add a private, readable transcript. The transcript does not restore the conversation.
+
+With the switch off, the ZIP holds what it held before: the card and the album files the card lists. With it on, the ZIP also holds `Conversation transcript.txt`, plain text that anyone who has the ZIP can read. The dialog says so before the file is saved.
+
+| In the transcript | Not in the transcript |
+| --- | --- |
+| The messages on the branch that is open, oldest first | Other branches, and earlier versions of revised, edited or regenerated messages |
+| The owner’s lines under “You”, the Figure’s under its name, scene directions under “Director” | The owner’s profile name |
+| A line marking each exchange left out of future replies | The text of that exchange |
+| A line marking that a turn had an attached file | The file and its name |
+| | `((reply directions))`, drafts, other rooms, memories, diaries, recollection, credentials and Last Request receipts |
+
+Import Figure never opens the transcript. A card cannot list it as an album file, so chat text cannot enter a vault as a source document. Keep RC 1.0.13 and earlier refuse a ZIP that holds the file (“The card leaves files unaccounted for”) until it is deleted from the ZIP. There is no card format change and no vault change. Source: `writeTranscript` and `encodeFigure` in [the Figure ZIP](lib/figure_file.dart).
 
 ## Model connection portability
 

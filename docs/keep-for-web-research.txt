@@ -1,4 +1,4 @@
-Keep for web research — RC 1.0.13, build 2075 (Windows x64 and Android arm64)
+Keep for web research — RC 1.0.14, build 2076 (Windows x64 and Android arm64)
 
 Attach this file to a fresh chat with the research question, a relevant source excerpt or a redacted Last Request receipt. It gives a researcher current product context without access to the repository or earlier conversations.
 
@@ -16,7 +16,7 @@ When the effective Actor model accepts images, the room offers an image picker. 
 
 Current data and interchange
 
-Editable Figure exports are ZIPs with Keep Figure.yaml format 1 and typed album files (for example photos/0.png). They carry authored text and compatible explicit model choices, not the owner's profile or private conversation. Keep also reads its previous Keep-generated JSON card layout; arbitrary third-party card conversion is outside the app. Password-encrypted backups are portable content snapshots that restore into a separate vault. Barghest pairs owner-controlled devices through a Firebase project with signed membership and history, explicit approval and an offline recovery code. Provider connections, credentials and account limits remain on the installation that configured them. An encrypted backup carries more of the local preferences than device sync. No legacy Kotlin reader remains in current production.
+Editable Figure exports are ZIPs with Keep Figure.yaml format 1 and typed album files (for example photos/0.png). They carry authored text and compatible explicit model choices, not the owner's profile or private conversation. The one exception is chosen per export: the owner can switch on a readable transcript of the open conversation, a plain text file in the ZIP. Import never reads it, it does not restore the conversation, and RC 1.0.13 and earlier refuse a ZIP that holds it. Keep also reads its previous Keep-generated JSON card layout; arbitrary third-party card conversion is outside the app. Password-encrypted backups are portable content snapshots that restore into a separate vault. Barghest pairs owner-controlled devices through a Firebase project with signed membership and history, explicit approval and an offline recovery code. Provider connections, credentials and account limits remain on the installation that configured them. An encrypted backup carries more of the local preferences than device sync. No legacy Kotlin reader remains in current production.
 
 Paired foreground apps reconcile on local edits and remote-head events, with bounded polling fallback. Android also schedules periodic network- and battery-constrained reconciliation when backgrounded, including cold-process execution. These paths all use the same authenticated ledger. The OS can defer background execution; reopening Keep catches up immediately. Samsung sleeping/deep sleeping policies can further restrict execution.
 

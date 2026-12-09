@@ -1,6 +1,18 @@
-# Keep — RC 1.0.13
+# Keep — RC 1.0.14
 
 ## Changes
+
+- **Editing an earlier message says what happens to the rest.** Revise, Regenerate and Edit reply on a message that is not the latest start a new branch from that message, and the messages after it leave the chat. They were never deleted, but nothing said so. The box now says before you save how many later messages will leave the chat and that they stay in Conversation history. On the latest message the box is as before.
+
+- **Conversation history shows the way back.** The row where each other branch ends is marked “Another branch ends here” with the number of messages that are not in the open chat. Choosing that row brings that whole chat back. Before, History listed every message of every branch with no mark. On a phone, the highlighted row of the open chat no longer shows through below the list.
+
+- **Export editable Figure can include the conversation as a readable transcript.** Each export now asks. Leave the option off to share with RC 1.0.13. Turn it on to add a private, readable transcript. The transcript does not restore the conversation. It is the text file `Conversation transcript.txt` in the ZIP, with what you and the Figure wrote in the chat that is open, and anyone who has the ZIP can read it. Other branches, attachments, reply directions, exchanges left out of future replies, memories and the diary are not in it. Import Figure never reads it. RC 1.0.13 and earlier will not import a ZIP that holds it until the file is deleted from the ZIP. The option is off every time the box opens.
+
+Nothing in the vault changes. RC 1.0.13 opens the same vault.
+
+**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
+
+## RC 1.0.13
 
 - **Save project tests your Firebase project.** In Device sync, **Save project** now signs in to the project and reads its database the way pairing will, and says which console step is missing: Authentication not set up, Email/Password sign-in turned off, a web API key Firebase does not recognize, no database at the URL, a key from a different project than the database, or database rules that are not Keep’s. Before, a missed step only showed when you chose **Create synced vault**, as “Sync POST failed (HTTP 400)”. Sync errors everywhere now carry the reason Firebase gave. **Test saved project** runs the same check again after you fix the console.
 
@@ -13,8 +25,6 @@
 - Messages on the Device sync page are brought into view. On a phone they used to appear below the last button, off the screen.
 
 Nothing in the vault changes. RC 1.0.12 opens the same vault.
-
-**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
 
 ## RC 1.0.12
 

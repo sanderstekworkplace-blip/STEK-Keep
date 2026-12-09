@@ -625,6 +625,10 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
       [f.id],
     );
     if (!mounted) return;
+    final all = [for (final r in rows) Message.fromRow(r)];
+    // The list holds every branch in time order. Mark where each other
+    // branch ends: that row is the one that brings its whole chat back.
+    final ends = otherBranchEnds(all, f.head);
     final picked = await dialog<Message>(
       context,
       (c) => AlertDialog(
@@ -632,21 +636,53 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
         content: SizedBox(
           width: 540,
           height: 440,
-          child: ListView.builder(
-            itemCount: rows.length,
-            itemBuilder: (_, i) {
-              final m = Message.fromRow(rows[i]);
-              return ListTile(
-                title: Text(
-                  m.body.isEmpty ? m.files.join(' · ') : m.body,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (ends.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text(
+                    '${ends.length == 1 ? 'This conversation has another branch' : 'This conversation has ${ends.length} other branches'}. '
+                    'A row marked “Another branch ends here” opens that branch with every message on it.',
+                    style: Theme.of(c).textTheme.bodySmall,
+                  ),
                 ),
-                subtitle: Text(m.speaker(f)),
-                selected: m.id == f.head,
-                onTap: () => Navigator.pop(c, m),
-              );
-            },
+              Expanded(
+                // A tile paints its selected colour on the nearest Material.
+                // Without one here that is the dialog, and a half-scrolled
+                // selected row shows through below the list.
+                child: Material(
+                  type: MaterialType.transparency,
+                  clipBehavior: Clip.hardEdge,
+                  child: ListView.builder(
+                    itemCount: all.length,
+                    itemBuilder: (_, i) {
+                      final m = all[i];
+                      final hidden = ends[m.id];
+                      return ListTile(
+                        title: Text(
+                          m.body.isEmpty ? m.files.join(' · ') : m.body,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          hidden == null
+                              ? m.speaker(f)
+                              : '${m.speaker(f)}\nAnother branch ends here · '
+                                    '${hidden == 1 ? '1 message' : '$hidden messages'} not in this chat',
+                        ),
+                        trailing: hidden == null
+                            ? null
+                            : const Icon(Icons.call_split, size: 18),
+                        selected: m.id == f.head,
+                        onTap: () => Navigator.pop(c, m),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         actions: [dialogButton(c, 'Close')],
@@ -670,6 +706,7 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
     String action = 'Save',
     int minLines = 3,
     bool nonEmpty = false,
+    String? note,
   }) async {
     if (!mounted) return null;
     return editPrompt(
@@ -680,7 +717,20 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
       action: action,
       minLines: minLines,
       nonEmpty: nonEmpty,
+      note: note,
     );
+  }
+
+  // Revise, Regenerate and Edit reply add a sibling of [m] and move the chat
+  // to it. Anything that followed [m] stays on the branch it was written on.
+  // Say so before the save when that is more than the reply being replaced.
+  String? branchNote(Message m) {
+    final at = messages.indexWhere((x) => x.id == m.id);
+    final after = at < 0 ? 0 : messages.length - at - 1;
+    if (after < (m.role == 'user' ? 2 : 1)) return null;
+    return 'This starts a new branch here. '
+        '${after == 1 ? 'The message after it leaves this chat and stays' : 'The $after messages after it leave this chat and stay'} '
+        'in Conversation history.';
   }
 
   Future<void> inspect() => open(Inspector(session), 'last-request');
@@ -689,6 +739,59 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
   // durable data removal; this layer owns what the room still has in memory.
   // A cursor-only refresh would leave private erased material in Last Request
   // and could allow the flight to try saving a reply to deleted history.
+  // The transcript is chosen for one export and never remembered: the switch
+  // is off every time this opens.
+  Future<void> exportFigure(Figure f) async {
+    var transcript = false;
+    final go = await dialog<bool>(
+      context,
+      (c) => StatefulBuilder(
+        builder: (c, update) => AlertDialog(
+          title: const Text('Export editable Figure'),
+          scrollable: true,
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Saves a ZIP with ${f.name}’s card and album files.'),
+                switchRow(
+                  'Include current conversation as a readable transcript',
+                  transcript,
+                  (v) => update(() => transcript = v),
+                  detail: 'Adds private chat text to the ZIP.',
+                  padding: EdgeInsets.zero,
+                ),
+                if (transcript)
+                  Text(
+                    'The ZIP will contain private chat text: what you and '
+                    '${f.name} wrote in the conversation that is open now, as '
+                    'a text file anyone who has the ZIP can read. The '
+                    'transcript does not restore the conversation. Leave '
+                    'the option off to share with RC 1.0.13: that version '
+                    'and earlier ones will not import a ZIP that holds a '
+                    'transcript.',
+                    style: TextStyle(color: Theme.of(c).colorScheme.error),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            dialogButton(c, 'Cancel'),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Export'),
+            ),
+          ],
+        ),
+      ),
+      name: 'figure-export',
+    );
+    if (go != true || !mounted) return;
+    await shareFigure(widget.vault, f, transcript: transcript);
+  }
+
   Future<void> eraseHistory(Figure f) async {
     if (!await confirm(
       context,
@@ -773,6 +876,7 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
           action: user ? 'Send revision' : 'Regenerate',
           minLines: 2,
           nonEmpty: user && !hasPicture,
+          note: branchNote(m),
         );
         if (edited == null || !mounted || current?.id != f.id) return;
         await (user
@@ -792,7 +896,7 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
           [m.role == 'user' ? m.id : m.parent, f.id],
         );
       case 'Edit reply':
-        final text = await editText('Edit reply', m.body);
+        final text = await editText('Edit reply', m.body, note: branchNote(m));
         if (text == null || text.isEmpty || text == m.body) return;
         await widget.vault.append(f.id, m.parent, f.head, 'assistant', text);
         await refresh();
@@ -864,7 +968,6 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
   }
 
   List<ToolGroup> commands(Figure? f, KeepDestinations screens) {
-    final v = widget.vault;
     RoomAction item(
       String label,
       FutureOr<void> Function() operation, [
@@ -966,7 +1069,7 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
         screen('sync', 'Sync'),
         screen('vault', 'Vault', 'Back up and restore'),
         if (f != null) ...[
-          item('Export editable Figure', () => shareFigure(v, f)),
+          item('Export editable Figure', () => exportFigure(f)),
           item('Erase history', () => eraseHistory(f)),
           item('Delete Figure', () => deleteFigure(f)),
         ],

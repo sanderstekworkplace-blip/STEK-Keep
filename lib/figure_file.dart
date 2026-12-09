@@ -48,13 +48,79 @@ const conversationRecordPrefixes = [
   'whatif.scene.cursor',
 ];
 
+// The one file an editable archive may hold beside its card and the album
+// files the card lists. Export writes it only when the owner ticks the box
+// for that export. Import never reads it and a card cannot list it, so a
+// conversation never enters a vault through a Figure ZIP. Keep before this
+// file existed refuses a ZIP that holds it ("files unaccounted for").
+const figureTranscriptName = 'Conversation transcript.txt';
+
+/// The open conversation as text a person can read. [path] is the selected
+/// branch, oldest first; [omitted] holds the user message of each exchange
+/// left out of future replies.
+///
+/// What is written is what the two of them said on that path. A user's
+/// `((reply direction))` is an instruction to the model, so it is removed; a
+/// turn that was nothing else leaves no line. An exchange the owner left out
+/// of future replies stays out and is marked, so the gap is not hidden.
+/// Attachments are named neither by file nor by content. The owner's profile
+/// name is not in an editable Figure, so their lines are headed "You".
+String writeTranscript(
+  Figure f,
+  List<Message> path,
+  Set<String> omitted,
+  DateTime now,
+) {
+  final out = StringBuffer();
+  var written = 0;
+  for (final m in path) {
+    if (omitted.contains(m.id)) {
+      out.write(
+        '[An exchange left out of future replies is not included.]\n\n',
+      );
+      continue;
+    }
+    if (m.role == 'assistant' && omitted.contains(m.parent)) continue;
+    final text = m.publicText.trim();
+    if (text.isEmpty && m.files.isEmpty) continue;
+    out.write(
+      '${m.directed
+          ? 'Director'
+          : m.role == 'user'
+          ? 'You'
+          : f.name}:\n',
+    );
+    if (m.files.isNotEmpty) out.write('[Attached file not included.]\n');
+    if (text.isNotEmpty) out.write('$text\n');
+    out.write('\n');
+    written++;
+  }
+  final day =
+      '${now.year}-${'${now.month}'.padLeft(2, '0')}-${'${now.day}'.padLeft(2, '0')}';
+  return 'Conversation with ${f.name}\n'
+      'Written by Keep on $day.\n\n'
+      'This is the conversation that was open when the Figure was exported: '
+      '${written == 1 ? '1 message' : '$written messages'}. Other branches, '
+      'earlier versions of revised or regenerated messages, attachments, '
+      'reply directions, exchanges left out of future replies, memories and '
+      'the diary are not in this file. Keep '
+      'does not read this file when the ZIP is imported.\n\n'
+      '${out.toString().trimRight()}\n';
+}
+
 // The editable archive is a publication format, not a disguised vault export.
 // It carries authored text and album material, not a user's entire relationship,
 // diary/history or personal device configuration. The previous Tavern-style
 // JSON writer was replaced with a readable YAML card in 3.2.0; retain its reader
 // for existing archives. Any new portable field needs an explicit decision here
 // and in figure_card.dart, rather than copying the database row verbatim.
-Future<Uint8List> encodeFigure(Vault vault, Figure selected) async {
+// [transcript] is that decision for the open conversation: off unless the
+// owner asks for it on this export, and then one text file, never a record.
+Future<Uint8List> encodeFigure(
+  Vault vault,
+  Figure selected, {
+  bool transcript = false,
+}) async {
   // Read identity and its photos at one revision.
   final archive = await vault.db.readTransaction((tx) async {
     final f = await vault.figure(selected.id, snapshot: tx);
@@ -133,9 +199,29 @@ Future<Uint8List> encodeFigure(Vault vault, Figure selected) async {
         'encrypted vault backup instead.',
       );
     }
-    if (total + card.length > figureArchiveLimit) {
-      throw StateError(_archiveTooLarge);
+    var size = total + card.length;
+    if (transcript) {
+      // The same snapshot as the card: the branch that is open now, and the
+      // exchanges left out of it.
+      final text = utf8.encode(
+        writeTranscript(f, await vault.history(f.id, f.head, snapshot: tx), {
+          for (final r in await tx.getAll(
+            'SELECT id FROM omissions WHERE figure=?',
+            [f.id],
+          ))
+            r['id'] as String,
+        }, DateTime.now()),
+      );
+      if (text.length > figureEntryLimit) {
+        throw StateError(
+          'This conversation exceeds the 32 MiB per-file limit for editable '
+          'exports. Export the Figure without the transcript.',
+        );
+      }
+      size += text.length;
+      archive.addFile(ArchiveFile.bytes(figureTranscriptName, text));
     }
+    if (size > figureArchiveLimit) throw StateError(_archiveTooLarge);
     archive.addFile(ArchiveFile.bytes(figureCardName, card));
     return archive;
   });
@@ -338,6 +424,14 @@ EditableFigure _readCard(String path) {
           'The card lists “$key”, which is missing from the ZIP or listed twice.',
         );
       }
+      // Listing the transcript as an album file would bring a conversation
+      // in as a source document.
+      if (key == figureTranscriptName) {
+        throw const FormatException(
+          'The card lists the conversation transcript as an album file. '
+          'Remove that entry from Keep Figure.yaml.',
+        );
+      }
       if (!const {
             'photo',
             'Original document',
@@ -357,8 +451,14 @@ EditableFigure _readCard(String path) {
         portrait: asset.portrait,
       );
     }
+    // The transcript is the one unlisted file allowed. It is bounded with
+    // the other entries above and never opened.
     if (entries.keys.any(
-      (k) => !k.endsWith('/') && k != cardName && !files.containsKey(k),
+      (k) =>
+          !k.endsWith('/') &&
+          k != cardName &&
+          k != figureTranscriptName &&
+          !files.containsKey(k),
     )) {
       throw const FormatException(
         'The card leaves files unaccounted for. Review the archive before importing.',
@@ -454,11 +554,11 @@ Future<bool> _sameContents(String a, String b) => Isolate.run(
       await sha256.bind(File(b).openRead()).first,
 );
 
-Future<void> shareFigure(Vault v, Figure f) async {
+Future<void> shareFigure(Vault v, Figure f, {bool transcript = false}) async {
   final filename =
       '${f.name.replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), '_')}.zip';
   await saveExport(
-    await encodeFigure(v, f),
+    await encodeFigure(v, f, transcript: transcript),
     filename,
     const XTypeGroup(label: 'Keep Figure archive (*.zip)', extensions: ['zip']),
   );

@@ -16,6 +16,7 @@ import 'package:keep/request_stats.dart';
 import 'package:keep/conversation.dart' show Inference;
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 import 'package:keep/figure_file.dart';
+import 'package:keep/figure_card.dart';
 import 'package:archive/archive.dart';
 import 'package:keep/cloned_voice.dart';
 
@@ -210,6 +211,250 @@ void main() {
       await expectLater(importVault(target, file, pass), throwsFormatException);
       expect(await target.figures(), isEmpty);
     }
+  });
+
+  test(
+    'revising or editing an earlier message keeps the turns that followed',
+    () async {
+      final vault = await studio();
+      await insertFigure(vault, 'room', 'Nell');
+      Future<List<Map<String, Object?>>> stored() => vault.db.getAll(
+        "SELECT id,parent,role,body,created,directed FROM messages WHERE figure='room' ORDER BY id",
+      );
+      Future<List<Message>> everything() async => [
+        for (final r in await vault.db.getAll(
+          "SELECT * FROM messages WHERE figure='room'",
+        ))
+          Message.fromRow(r),
+      ];
+      Future<String?> head() async =>
+          (await vault.db.get(
+                "SELECT head FROM figures WHERE id='room'",
+              ))['head']
+              as String?;
+
+      // Four exchanges on one path.
+      final path = <String>[];
+      for (final body in ['T1', 'R1', 'T2', 'R2', 'T3', 'R3', 'T4', 'R4']) {
+        path.add(
+          await vault.append(
+            'room',
+            path.lastOrNull,
+            path.lastOrNull,
+            body.startsWith('T') ? 'user' : 'assistant',
+            body,
+          ),
+        );
+      }
+      final original = [for (final r in await stored()) Map.of(r)];
+      expect(otherBranchEnds(await everything(), await head()), isEmpty);
+
+      // Revise the second user turn: the room appends a sibling under the
+      // first reply, then the new reply under that.
+      final revised = await vault.append(
+        'room',
+        path[1],
+        path.last,
+        'user',
+        'T2 revised',
+      );
+      final answer = await vault.append(
+        'room',
+        revised,
+        revised,
+        'assistant',
+        'R2 again',
+      );
+      expect((await vault.history('room', answer)).map((m) => m.body), [
+        'T1',
+        'R1',
+        'T2 revised',
+        'R2 again',
+      ]);
+      expect(otherBranchEnds(await everything(), answer), {path.last: 6});
+
+      // Edit the second reply of the original path: a sibling reply under
+      // the same user turn.
+      final edited = await vault.append(
+        'room',
+        path[2],
+        answer,
+        'assistant',
+        'R2 edited',
+      );
+      expect((await vault.history('room', edited)).map((m) => m.body), [
+        'T1',
+        'R1',
+        'T2',
+        'R2 edited',
+      ]);
+      expect(otherBranchEnds(await everything(), edited), {
+        path.last: 5,
+        answer: 2,
+      });
+
+      // Nothing written before the edits changed, and the original path
+      // still reads whole from its last reply.
+      final now = {for (final r in await stored()) r['id']: Map.of(r)};
+      for (final row in original) {
+        expect(now[row['id']], row);
+      }
+      expect((await vault.history('room', path.last)).map((m) => m.id), path);
+      // Opened again, the original path is the chat and the two edits are
+      // the other branches.
+      expect(otherBranchEnds(await everything(), path.last), {
+        answer: 2,
+        edited: 1,
+      });
+      // A cursor in the middle of a path leaves that path's later turns as
+      // a branch end too.
+      expect(otherBranchEnds(await everything(), path[3])[path.last], 4);
+    },
+  );
+
+  test('an editable Figure carries a transcript only when asked', () async {
+    final vault = await studio();
+    await insertFigure(vault, 'f1', 'Nell');
+    await insertFigure(vault, 'f2', 'Other');
+    await vault.append('f2', null, null, 'user', 'OTHERROOM words');
+    String? head;
+    Future<String> say(
+      String role,
+      String body, {
+      bool directed = false,
+    }) async => head = await vault.append(
+      'f1',
+      head,
+      head,
+      role,
+      body,
+      directed: directed,
+    );
+    final asked = await say('user', 'Where is the brass key?');
+    final answered = await say('assistant', 'In the left drawer.');
+    // An earlier version of the first reply, on a branch that is not open.
+    await vault.append('f1', asked, answered, 'assistant', 'HIDDEN sibling.');
+    await vault.db.execute("UPDATE figures SET head=? WHERE id='f1'", [
+      answered,
+    ]);
+    final left = await say('user', 'OMITTED question');
+    await say('assistant', 'OMITTED answer');
+    await vault.db.execute("INSERT INTO omissions VALUES(?,'f1')", [left]);
+    await say('user', 'Open it. ((ASIDE keep it short))');
+    await say('assistant', '*She opens it.*\nDone.');
+    await say('user', 'The lamp gutters.', directed: true);
+    await say('assistant', 'Dark now.');
+    await say('user', '((ASIDE only))');
+    await say('assistant', 'Fine.');
+    await vault.db.execute("INSERT INTO drafts VALUES('f1','DRAFT words')");
+
+    Future<Map<String, String>> export({required bool transcript}) async => {
+      for (final f in ZipDecoder().decodeBytes(
+        await encodeFigure(
+          vault,
+          await vault.figure('f1'),
+          transcript: transcript,
+        ),
+      ))
+        f.name: utf8.decode(f.content),
+    };
+
+    // Unasked, the archive is the card alone and imports as before.
+    expect((await export(transcript: false)).keys, ['Keep Figure.yaml']);
+
+    final files = await export(transcript: true);
+    expect(files.keys.toSet(), {'Keep Figure.yaml', figureTranscriptName});
+    expect(
+      files['Keep Figure.yaml'],
+      (await export(transcript: false)).values.single,
+    );
+    final text = files[figureTranscriptName]!;
+    expect(
+      text.substring(text.indexOf('You:')),
+      'You:\nWhere is the brass key?\n\n'
+      'Nell:\nIn the left drawer.\n\n'
+      '[An exchange left out of future replies is not included.]\n\n'
+      'You:\nOpen it.\n\n'
+      'Nell:\n*She opens it.*\nDone.\n\n'
+      'Director:\nThe lamp gutters.\n\n'
+      'Nell:\nDark now.\n\n'
+      'Nell:\nFine.\n',
+    );
+    expect(text, startsWith('Conversation with Nell\nWritten by Keep on '));
+    expect(text, contains(': 7 messages. '));
+    for (final absent in ['HIDDEN', 'OMITTED', 'ASIDE', 'DRAFT', 'OTHERROOM']) {
+      expect(text, isNot(contains(absent)));
+    }
+    // An attachment is mentioned, not named.
+    expect(
+      writeTranscript(
+        await vault.figure('f1'),
+        const [
+          Message('m', null, 'user', '', ['SECRETNAME.png']),
+        ],
+        const {},
+        DateTime(2026, 12, 9),
+      ),
+      allOf(
+        contains('Written by Keep on 2026-12-09.'),
+        endsWith('You:\n[Attached file not included.]\n'),
+        isNot(contains('SECRETNAME')),
+      ),
+    );
+
+    // Import accepts the file and takes nothing from it.
+    final zip = File('${root.path}/nell.zip');
+    await zip.writeAsBytes(
+      await encodeFigure(vault, await vault.figure('f1'), transcript: true),
+    );
+    final card = await EditableFigure.read(zip.path);
+    expect(card.assets, isEmpty);
+    final id = await vault.db.writeTransaction(
+      (tx) => card.insert(tx, 'Nell 2'),
+    );
+    expect((await vault.figure(id)).head, isNull);
+    expect(
+      await vault.db.getAll('SELECT 1 FROM messages WHERE figure=?', [id]),
+      isEmpty,
+    );
+    expect(
+      await vault.db.getAll('SELECT 1 FROM assets WHERE figure=?', [id]),
+      isEmpty,
+    );
+
+    // A card that lists the transcript as an album file is refused, so the
+    // text cannot come in as a source document.
+    final listed = Archive()
+      ..addFile(
+        ArchiveFile.bytes(
+          'Keep Figure.yaml',
+          utf8.encode(
+            writeFigureCard(
+              const FigureCard(
+                {'name': 'Nell', 'soul': 'You are Nell.'},
+                [
+                  (
+                    file: figureTranscriptName,
+                    kind: 'Figure source',
+                    name: 'chat',
+                    portrait: false,
+                  ),
+                ],
+                {},
+              ),
+            ),
+          ),
+        ),
+      )
+      ..addFile(ArchiveFile.bytes(figureTranscriptName, utf8.encode(text)));
+    await zip.writeAsBytes(ZipEncoder().encodeBytes(listed));
+    await expectLater(EditableFigure.read(zip.path), throwsFormatException);
+    // Any other unlisted file is still refused.
+    final stray = ZipDecoder().decodeBytes(
+      await encodeFigure(vault, await vault.figure('f1'), transcript: true),
+    )..addFile(ArchiveFile.bytes('notes.txt', utf8.encode('x')));
+    await zip.writeAsBytes(ZipEncoder().encodeBytes(stray));
+    await expectLater(EditableFigure.read(zip.path), throwsFormatException);
   });
 
   test('history keeps parent order across a long imported branch', () async {
@@ -987,8 +1232,12 @@ void main() {
         {'south': row('north', 'k')},
         {'south': row('south', 'k', endpoint: 'http://example.com/v1')},
         {'south': row('south', 'k\nInjected: header')},
-        {'south': {...row('south', 'k'), 'context': 'many'}},
-        {'south': {...row('south', 'k'), 'key': 7}},
+        {
+          'south': {...row('south', 'k'), 'context': 'many'},
+        },
+        {
+          'south': {...row('south', 'k'), 'key': 7},
+        },
         {'south': 'provider'},
         {
           'south': {

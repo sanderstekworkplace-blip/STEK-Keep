@@ -1187,6 +1187,30 @@ class Figure {
 
 final narratorAsides = RegExp(r'\(\(([\s\S]*?)\)\)');
 
+/// The last message of every branch of one Figure except the open one,
+/// mapped to how many of that branch's messages the open chat does not show.
+/// Revise, Edit reply and Regenerate on an earlier message add a sibling and
+/// move the cursor, so the turns that followed stay on a branch that ends in
+/// one of these. [all] is every message of the Figure; [head] is its cursor.
+Map<String, int> otherBranchEnds(Iterable<Message> all, String? head) {
+  final byId = {for (final m in all) m.id: m};
+  final parents = {for (final m in all) m.parent};
+  final shown = <String>{};
+  for (var m = byId[head]; m != null && shown.add(m.id); m = byId[m.parent]) {}
+  final ends = <String, int>{};
+  for (final leaf in all) {
+    if (parents.contains(leaf.id) || shown.contains(leaf.id)) continue;
+    // A parent loop cannot be opened as a chat, so it is not offered as one.
+    final seen = <String>{};
+    Message? m = leaf;
+    while (m != null && !shown.contains(m.id) && seen.add(m.id)) {
+      m = byId[m.parent];
+    }
+    if (m == null || shown.contains(m.id)) ends[leaf.id] = seen.length;
+  }
+  return ends;
+}
+
 class Message {
   String get publicText => role == 'user' && !directed
       ? body.replaceAll(narratorAsides, '').trim()

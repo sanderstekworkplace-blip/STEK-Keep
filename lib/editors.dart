@@ -112,6 +112,7 @@ Future<String?> editPrompt(
   int maxLines = 8,
   bool nonEmpty = false,
   String? restoreDefault,
+  String? note,
 }) => editText(
   context,
   title,
@@ -130,6 +131,7 @@ Future<String?> editPrompt(
   // starts a new line. The others are one thing to type and send.
   enterSends: restoreDefault == null,
   restoreDefault: restoreDefault,
+  note: note,
 );
 
 enum _DetailStyle { prose, prompt, exact, raw }
