@@ -22,7 +22,7 @@ Ms. Keep Bimbo counted the reps. She also has notes. Mr. Keep Himbo found a hear
 
 Keep lives on your devices. SandersTek operates no Keep account service, inference gateway or remote control mechanism. You choose your model provider, including a compatible model server you run yourself. Your Figures, conversations and memories are stored in your local vault. Keep sends the selected context to your configured model whenever you request a reply or enable writing features. You pay your chosen provider directly for whatever usage it bills, and an optional Firebase project you control handles encrypted device sync.
 
-SandersTek signs the Windows x64 ZIP and Android ARM64 APK. The Ubuntu amd64 Debian package comes with a SHA-256 checksum. Israel's list illustrates the range of possible distribution channels. [Two of them are closed to Keep](#why-keep-isnt-in-an-app-store).
+SandersTek signs the Windows x64 ZIP and Android ARM64 APK. The Ubuntu amd64 Debian package comes from a package list signed with SandersTek’s archive key, and with a SHA-256 checksum on its release page. Israel's list illustrates the range of possible distribution channels. [Two of them are closed to Keep](#why-keep-isnt-in-an-app-store).
 
 Model providers and distribution services have their own access requirements, terms and capabilities. Keeping the application and your authored Figures portable gives you options when those change.
 
@@ -109,6 +109,22 @@ On a Samsung Galaxy, turn off Auto Blocker first. If the phone still refuses, AD
 
 We'll help if the Ubuntu build breaks. Bring the first useful error. Fedora and Arch packaging belongs to whoever takes it on. [Install, convert or build RC 1.0.13](docs/ubuntu-wayland.md).
 
+### Removing Keep
+
+Removing the app leaves your vault where it is, except on Android. Save an encrypted backup first if you want your Figures and conversations later.
+
+- **Windows.** Close Keep. Unpin it from the taskbar if you pinned it. Then paste this line into Terminal. It removes the app and its Start entry.
+
+  ```powershell
+  Remove-Item "$env:LOCALAPPDATA\Programs\SandersTek\Keep", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Keep.lnk" -Recurse
+  ```
+
+  Your vault and its key stay in `%APPDATA%\com.sanderstek\keep_reconstruction`. Delete that folder to erase them from this PC.
+- **Android.** Hold the Keep icon and choose **Uninstall**. Android removes the app, its vault and its keys together.
+- **Ubuntu.** `sudo apt remove sanderstek-keep` removes the app, and the `sudo rm` line above removes the software source. Your vault stays in `~/.local/share/com.sanderstek.keep` and its key in your login keyring.
+
+A synced vault also lives, encrypted, in your Firebase project. Remove the device from **Device sync** on another device, or delete the database, to finish the job.
+
 ## What you can do
 
 - Write as yourself or direct the scene. Keep supports asterisk-format roleplay and has a separate Director composer mode.
@@ -157,6 +173,20 @@ On Android, here’s Mr. Keep Himbo trying to identify his coffee. Open his **Id
 One device can run Keep without Firebase. To keep a phone and desktop in sync, use your own Firebase project. For a one-time move, use an encrypted backup. [Set up device sync](MIGRATION.md#set-up-device-sync) · [Move a vault once](MIGRATION.md#restore-or-transfer-a-current-vault)
 
 On Windows and Android with a physical keyboard, press **Shift+X** for an asterisk, **Shift+Tab** to switch composer modes, **Ctrl+Enter** to send, **Esc** to stop a reply, **Ctrl+K** for Room tools and **Ctrl+/** for the complete shortcut list.
+
+## Code signing policy
+
+Keep’s releases are signed with SandersTek’s own keys, and each release is built from the commit its receipt names.
+
+| Release file | Signed with | Checked by |
+| --- | --- | --- |
+| Windows ZIP | SandersTek’s publisher certificate, self-issued | The installer, against a thumbprint pinned in [Install-Windows.ps1](Install-Windows.ps1) |
+| Android APK | SandersTek’s Android signing key, registered with Google’s developer verification | Android, on every install and update |
+| Ubuntu package list | SandersTek’s apt archive key | `apt`, against a key whose hash is pinned in [Install-Ubuntu.sh](Install-Ubuntu.sh) |
+
+- **Committers, reviewers and approvers.** [Israel Sanders](https://github.com/sanderstekworkplace-blip) owns this repository and approves every release. The AI workers write, test and publish under his direction, and no release goes out that he hasn’t ordered. Outside changes arrive as pull requests and he reviews them.
+- **Builds.** [Release.ps1](Release.ps1) builds the Windows and Android files, and [the Ubuntu guide](docs/ubuntu-wayland.md) the package.
+- **Privacy.** Keep transfers nothing to another system unless you set it up: your model provider, your Firebase project, an optional voice or weather service, or an update check you asked for. [Privacy](PRIVACY.md)
 
 ## Source and documentation
 

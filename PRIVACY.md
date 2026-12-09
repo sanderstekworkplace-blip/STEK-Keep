@@ -15,12 +15,14 @@ Figures, conversations, diaries, memories, attachments and profile information l
 | Weather | The optional weather service receives the chosen place or approximate location for forecasts. |
 | Model downloads | Download hosts receive the normal metadata of an HTTPS download. |
 | Device sync | Your own Firebase project receives encrypted records and protocol metadata, including account/device identifiers, activity, encrypted object sizes and timing. |
+| Update check | Off unless you ask. **Check for a new version**, or **Check when Keep opens** once you turn it on, downloads Keep’s public release record from GitHub. GitHub sees your device’s address and the time. Keep sends no account, installation or vault detail. |
+| Ubuntu software source | Installed by the one-line Ubuntu installer. Ubuntu’s updater asks GitHub Pages for Keep’s package list whenever it looks for updates, and GitHub sees your device’s address and the time. Removing the source file stops it. |
 
 Model and cloud-service retention depends on the provider and route you choose. Keep's Last Request inspector shows the assembled request and response, and can contain sensitive content. Review it before sharing screenshots or receipts.
 
 ## Backup, export and sharing
 
-Portable vault backups are password-encrypted. Editable Figure ZIPs contain ordinary readable character material and album files. Provider credentials are excluded from both backup and sync. Sync requires explicit pairing and owner approval. Removing a device prevents future epoch access but cannot erase its existing copies. Android system backup is disabled by the app.
+Portable vault backups are password-encrypted. Editable Figure ZIPs contain ordinary readable character material and album files. Provider credentials are excluded from both backup and sync. **Send providers** copies your provider connections and API keys to one paired device, and only when you choose it. The copy passes through your Firebase project encrypted for that device and is deleted there once the device adds or discards it. Sync requires explicit pairing and owner approval. Removing a device prevents future epoch access but cannot erase its existing copies. Android system backup is disabled by the app.
 
 ## Permissions and retention
 
