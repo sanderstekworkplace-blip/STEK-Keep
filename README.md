@@ -85,12 +85,9 @@ Keep’s Windows build carries no signature from a certificate authority Microso
 
 ARM64 means your Android phone or tablet. Download [Keep-RC-1.0.12-Android-arm64.apk](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.12/Keep-RC-1.0.12-Android-arm64.apk) on it, open the file and allow the install. Keep needs Android 7 or later.
 
-Google is phasing in developer verification, and Keep’s APK isn’t registered with it. If your phone refuses the install, two routes still work.
+Keep’s package and signing key are registered with Google’s Android developer verification. Google checked who SandersTek is. It didn’t review Keep. Google says a registered app installs by tap the way it always has, including on a phone that checks for a verified developer.
 
-- **ADB, from a computer.** Turn on USB debugging, connect the phone and run `adb install -r Keep-RC-1.0.12-Android-arm64.apk`. No waiting period.
-- **Google’s advanced flow, on the phone.** Turn on **Allow apps from unverified developers** in Developer options, wait out Google’s 24 hours, then tap **Install anyway**.
-
-On a Samsung Galaxy, turn off Auto Blocker first. [Every step for all three routes](docs/android-install.md)
+On a Samsung Galaxy, turn off Auto Blocker first. If the phone still refuses, ADB from a computer installs it: turn on USB debugging, connect the phone and run `adb install -r Keep-RC-1.0.12-Android-arm64.apk`. [Every step](docs/android-install.md)
 
 ### Desktop Linux
 
