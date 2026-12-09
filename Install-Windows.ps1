@@ -49,7 +49,8 @@ try { & {
             # Fetch the ZIP and its signature by tag. A release published between
             # the requests cannot mix two versions.
             $from = "$releases/download/v$($receipt.version)"
-            $file = @($receipt.files | Where-Object { $_.file -cmatch '^Keep-(Alpha|RC)-\d+\.\d+\.\d+-Windows-x64\.zip$' })
+            # The stage is whatever word the release carries: Alpha, RC or a later one.
+            $file = @($receipt.files | Where-Object { $_.file -cmatch '^Keep-[A-Za-z]+-\d+\.\d+\.\d+-Windows-x64\.zip$' })
             if ($file.Count -ne 1) { throw 'The release receipt names no single Windows ZIP.' }
             Write-Host "Downloading Keep $($receipt.stage) $($receipt.version), $([math]::Round($file[0].bytes / 1MB)) MB"
             $bytes = $web.DownloadData("$from/$($file[0].file)")
@@ -86,12 +87,25 @@ try { & {
         $built = (Get-Item -LiteralPath (Join-Path $stage 'Keep.exe')).VersionInfo.FileVersion
         if ($built -ne "$($receipt.version)+$($receipt.build)") { throw 'Signed application and receipt version differ.' }
         if (Test-Path -LiteralPath $dir) {
+            # This version is already here. It has to be the signed release file for file.
             $staged = @(Get-ChildItem -LiteralPath $stage -File -Recurse)
+            $same = $staged.Count -eq @(Get-ChildItem -LiteralPath $dir -File -Recurse).Count
             foreach ($item in $staged) {
+                if (!$same) { break }
                 $installed = Join-Path $dir $item.FullName.Substring($stage.Length + 1)
-                if (!(Test-Path -LiteralPath $installed) -or (Get-FileHash -LiteralPath $item.FullName).Hash -ne (Get-FileHash -LiteralPath $installed).Hash) { throw 'Installed package differs from the signed release.' }
+                $same = (Test-Path -LiteralPath $installed) -and (Get-FileHash -LiteralPath $item.FullName).Hash -eq (Get-FileHash -LiteralPath $installed).Hash
             }
-            if ($staged.Count -ne @(Get-ChildItem -LiteralPath $dir -File -Recurse).Count) { throw 'Unexpected files in installed package.' }
+            if (!$same) {
+                # A file was changed, removed or added after the install: a damaged disk, an
+                # antivirus quarantine, an edit. Put the verified copy in its place. Windows
+                # refuses to move a folder that has a running program in it, so nothing
+                # changes under an open Keep.
+                $aside = Join-Path $packages ('.replaced-' + [guid]::NewGuid())
+                try { [IO.Directory]::Move($dir, $aside) } catch { throw "The installed copy of Keep $($receipt.stage) $($receipt.version) differs from the signed release and has to be replaced. That cannot happen while Keep is open. Close Keep and run this again." }
+                try { [IO.Directory]::Move($stage, $dir) } catch { [IO.Directory]::Move($aside, $dir); throw }
+                Remove-Item -LiteralPath $aside -Recurse -Force
+                Write-Host "The installed copy of Keep $($receipt.stage) $($receipt.version) differed from the signed release. It was replaced."
+            }
         } else {
             [IO.Directory]::Move($stage, $dir)
         }

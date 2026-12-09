@@ -163,10 +163,10 @@ That is a package install checked in WSL, run as root. On your machine `sudo` as
 
 Removing the app leaves your vault where it is, except on Android. Save an encrypted backup first if you want your Figures and conversations later.
 
-- **Windows.** Close Keep. Unpin it from the taskbar if you pinned it. Then paste this line into Terminal. It removes the app and its Start entry.
+- **Windows.** Close Keep. Unpin it from the taskbar if you pinned it. Then paste this line into Terminal. It removes the app, its Start entry and, if you turned on **Run Keep at startup**, that entry too.
 
   ```powershell
-  Remove-Item "$env:LOCALAPPDATA\Programs\SandersTek\Keep", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Keep.lnk" -Recurse
+  Remove-Item "$env:LOCALAPPDATA\Programs\SandersTek\Keep", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Keep.lnk" -Recurse; Remove-Item "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\Keep.lnk" -ErrorAction Ignore
   ```
 
   Your vault and its key stay in `%APPDATA%\com.sanderstek\keep_reconstruction`. Delete that folder to erase them from this PC.
@@ -234,6 +234,17 @@ Keep’s releases are signed with SandersTek’s own keys, and each release is b
 | Windows ZIP | SandersTek’s publisher certificate, self-issued | The installer, against a thumbprint pinned in [Install-Windows.ps1](Install-Windows.ps1) |
 | Android APK | SandersTek’s Android signing key, registered with Google’s developer verification | Android, on every install and update |
 | Ubuntu package list | SandersTek’s apt archive key | `apt`, against a key whose hash is pinned in [Install-Ubuntu.sh](Install-Ubuntu.sh) |
+
+The same keys, written out:
+
+| Key | Value |
+| --- | --- |
+| Windows publisher certificate, SHA-1 thumbprint | `8D76A544AD5D0B05E1F083FE02418F70DB0878B5` |
+| Android signing certificate, SHA-256 | `f3325d723db1fb024d4bf668a0b413e2c62b2fdf0a8a4fb0e184dbe7c1b9e108` |
+| apt archive key, fingerprint | `C96D 21CA 2FD9 1F61 9B00 6989 F3BD 793A CDD6 C7D9` |
+| apt keyring file `sanderstek-keep.gpg`, SHA-256 | `8bf57965343626f40fccdd9189dac8236ada08a7c30a9199487b32133bdac423` |
+
+What the chain rests on: the installers, and the values pinned inside them, come from this repository over HTTPS at the moment you run them. Whoever controls this GitHub account could replace an installer, its pinned value and the release together. The values are written here so that a copy of this page you saved earlier, or one from a mirror you trust, gives you something to compare. Android is the exception: once Keep is installed, Android itself refuses an update signed with any other key.
 
 - **Committers, reviewers and approvers.** [Israel Sanders](https://github.com/sanderstekworkplace-blip) owns this repository and approves every release. The AI workers write, test and publish under his direction, and no release goes out that he hasn’t ordered. Outside changes arrive as pull requests and he reviews them.
 - **Builds.** [Release.ps1](Release.ps1) builds the Windows and Android files, and [the Ubuntu guide](docs/ubuntu-wayland.md) the package.

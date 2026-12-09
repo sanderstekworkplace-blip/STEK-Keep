@@ -9,6 +9,14 @@ if [ "$(dpkg --print-architecture)" != amd64 ] || [ ! -x "$bundle/keep" ]; then
   exit 1
 fi
 
+# The package name below says RC and its version carries ~rc. Stop on any other stage, so a
+# later stage cannot go out labeled RC.
+named=$(sed -n '1s/^# Keep [^ ]* \([A-Za-z]*\) .*/\1/p' PRODUCT-VERSION.md)
+if [ "$named" != RC ]; then
+  echo "PRODUCT-VERSION.md names the stage '$named'. This script labels its package RC and versions it ~rc. Change both for another stage." >&2
+  exit 1
+fi
+
 version=$(sed -n 's/^version: //p' pubspec.yaml | tr -d '\r')
 release=${version%+*}
 build=${version#*+}

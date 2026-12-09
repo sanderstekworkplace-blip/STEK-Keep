@@ -93,7 +93,8 @@ named() {
         exit 1
     fi
     version=$(sed -n 's/.*"version": *"\([0-9]*\.[0-9]*\.[0-9]*\)".*/\1/p' "$work/receipt.json" | head -n 1)
-    stage=$(sed -n 's/.*"stage": *"\(Alpha\|RC\)".*/\1/p' "$work/receipt.json" | head -n 1)
+    # The stage is whatever word the release carries: Alpha, RC or a later one.
+    stage=$(sed -n 's/.*"stage": *"\([A-Za-z][A-Za-z]*\)".*/\1/p' "$work/receipt.json" | head -n 1)
     if [ "$version" != "$1" ] || [ -z "$stage" ]; then
         echo 'Invalid release identity.' >&2
         exit 1

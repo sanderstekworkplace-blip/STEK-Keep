@@ -17,7 +17,7 @@ if (!$text) { throw 'The notes are empty.' }
 if ($text -match '(?m)^#+ +Install\s*$') { throw 'The notes already have an Install section. Remove it: this script writes that part.' }
 
 $receipt = [IO.File]::ReadAllText((Join-Path $Release 'release-receipt.json')) | ConvertFrom-Json
-if ($receipt.stage -cnotin 'Alpha', 'RC' -or $receipt.version -notmatch '^\d+\.\d+\.\d+$') { throw 'The receipt names no release.' }
+if ($receipt.stage -notmatch '^[A-Za-z]+$' -or $receipt.version -notmatch '^\d+\.\d+\.\d+$') { throw 'The receipt names no release.' }
 $apk = @($receipt.files.file -match '^Keep-[A-Za-z]+-[\d.]+-Android-arm64\.apk$')
 if ($apk.Count -ne 1) { throw 'The receipt must list one Android APK.' }
 
