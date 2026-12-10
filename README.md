@@ -227,7 +227,7 @@ On Windows and Android with a physical keyboard, press **Shift+X** for an asteri
 
 ## Code signing policy
 
-Keep’s releases are signed with SandersTek’s own keys, and each release is built from the commit its receipt names.
+Keep’s releases are signed with SandersTek’s own keys, and each release is built from the commit its receipt names. For RC 1.0.4 to RC 1.0.16 the receipt names that commit by the id it had before December 10, 2026, and [this table](docs/commit-ids.md) gives the id it has now.
 
 | Release file | Signed with | Checked by |
 | --- | --- | --- |
