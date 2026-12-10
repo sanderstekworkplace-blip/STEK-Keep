@@ -67,7 +67,7 @@ So the builds on this page are the only official ones. An app called Keep in eit
 
 ## Current version
 
-**RC 1.0.15 · Build 2077.** The Windows installer no longer keeps every version it has installed. It keeps the one it just installed and the one Keep opened from before, and removes the rest, so pasting the install line again clears the old copies. The app is otherwise RC 1.0.14. Editing an earlier message starts a new branch, the box says so before you save, and **Conversation history** marks the row that brings the earlier chat back. **Export editable Figure** can include the current conversation as a readable transcript. Leave the option off to share with RC 1.0.13. Turn it on to add a private, readable transcript. The transcript does not restore the conversation. The vault is the same as RC 1.0.12, RC 1.0.13 and RC 1.0.14. Coming from an older version, the first open upgrades your vault and older versions then refuse it, so update Keep on every device you use, and save a vault backup first if you want a way back. [Downloads and installation instructions for Windows, Android and Ubuntu](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/tag/v1.0.15).
+**RC 1.0.16 · Build 2078.** The Android release is signed with a new key, so Keep on a phone has to be installed fresh once. RC 1.0.16 does not install over RC 1.0.15 or earlier, and uninstalling Keep deletes the vault on that phone. Save an encrypted backup first, or check that a paired device has everything. [The steps](docs/android-install.md#coming-from-rc-1015-or-earlier). Windows and Ubuntu are RC 1.0.15 with a new version number and update the usual way. The Windows installer keeps the version it just installed and the one Keep opened from before, and removes the rest. Editing an earlier message starts a new branch, the box says so before you save, and **Conversation history** marks the row that brings the earlier chat back. **Export editable Figure** can include the current conversation as a readable transcript. Leave the option off to share with RC 1.0.13. Turn it on to add a private, readable transcript. The transcript does not restore the conversation. The vault is the same as RC 1.0.12 to RC 1.0.15. Coming from an older version, the first open upgrades your vault and older versions then refuse it, so update Keep on every device you use, and save a vault backup first if you want a way back. [Downloads and installation instructions for Windows, Android and Ubuntu](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/tag/v1.0.16).
 
 ### Windows
 
@@ -83,11 +83,11 @@ Keep’s Windows build carries no signature from a certificate authority Microso
 
 ### Android
 
-ARM64 means your Android phone or tablet. Download [Keep-RC-1.0.15-Android-arm64.apk](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.15/Keep-RC-1.0.15-Android-arm64.apk) on it, open the file and allow the install. Keep needs Android 7 or later.
+ARM64 means your Android phone or tablet. Download [Keep-RC-1.0.16-Android-arm64.apk](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.16/Keep-RC-1.0.16-Android-arm64.apk) on it, open the file and allow the install. Keep needs Android 7 or later. If RC 1.0.15 or earlier is on the phone, [read this first](docs/android-install.md#coming-from-rc-1015-or-earlier): this one release does not install over it.
 
-Keep’s package and signing key are registered with Google’s Android developer verification. Google checked who SandersTek is. It didn’t review Keep. Google says a registered app installs by tap the way it always has, including on a phone that checks for a verified developer.
+Keep’s package name is registered with Google’s Android developer verification. Google checked who SandersTek is. It didn’t review Keep. RC 1.0.16 is signed with a new key, and as of December 10, 2026 that key is not registered with Google yet. A registration ties a package name to a key, so until the new key is added, a phone that checks for a verified developer won’t count this APK as registered. Google’s FAQ says directly downloaded APKs are not checked until a worldwide rollout in 2027, and ADB installs Keep either way.
 
-On a Samsung Galaxy, turn off Auto Blocker first. If the phone still refuses, ADB from a computer installs it: turn on USB debugging, connect the phone and run `adb install -r Keep-RC-1.0.15-Android-arm64.apk`. [Every step](docs/android-install.md)
+On a Samsung Galaxy, turn off Auto Blocker first. If the phone still refuses, ADB from a computer installs it: turn on USB debugging, connect the phone and run `adb install -r Keep-RC-1.0.16-Android-arm64.apk`. [Every step](docs/android-install.md)
 
 ### Desktop Linux
 
@@ -103,11 +103,11 @@ On a Samsung Galaxy, turn off Auto Blocker first. If the phone still refuses, AD
   sudo rm /etc/apt/sources.list.d/sanderstek-keep.sources /usr/share/keyrings/sanderstek-keep.gpg
   ```
 
-  Or [download the package yourself](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.15/Keep-RC-1.0.15-Ubuntu-amd64.deb), which adds no software source.
+  Or [download the package yourself](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.16/Keep-RC-1.0.16-Ubuntu-amd64.deb), which adds no software source.
 - **Fedora.** Take that same `.deb`, feed it to `alien`, and out comes an RPM. You get to see how it likes your Fedora install.
 - **Arch.** Here's the source. We considered saving you an afternoon, then remembered you masochists picked Arch on purpose.
 
-We'll help if the Ubuntu build breaks. Bring the first useful error. Fedora and Arch packaging belongs to whoever takes it on. [Install, convert or build RC 1.0.15](docs/ubuntu-wayland.md).
+We'll help if the Ubuntu build breaks. Bring the first useful error. Fedora and Arch packaging belongs to whoever takes it on. [Install, convert or build RC 1.0.16](docs/ubuntu-wayland.md).
 
 ### What you’ll see
 
@@ -232,7 +232,7 @@ Keep’s releases are signed with SandersTek’s own keys, and each release is b
 | Release file | Signed with | Checked by |
 | --- | --- | --- |
 | Windows ZIP | SandersTek’s publisher certificate, self-issued | The installer, against a thumbprint pinned in [Install-Windows.ps1](Install-Windows.ps1) |
-| Android APK | SandersTek’s Android signing key, registered with Google’s developer verification | Android, on every install and update |
+| Android APK | SandersTek’s Android signing key | Android, on every install and update |
 | Ubuntu package list | SandersTek’s apt archive key | `apt`, against a key whose hash is pinned in [Install-Ubuntu.sh](Install-Ubuntu.sh) |
 
 The same keys, written out:
@@ -240,11 +240,12 @@ The same keys, written out:
 | Key | Value |
 | --- | --- |
 | Windows publisher certificate, SHA-1 thumbprint | `8D76A544AD5D0B05E1F083FE02418F70DB0878B5` |
-| Android signing certificate, SHA-256 | `f3325d723db1fb024d4bf668a0b413e2c62b2fdf0a8a4fb0e184dbe7c1b9e108` |
+| Android signing certificate, SHA-256, from RC 1.0.16 | `c85291f6dbe14c05752c79734a9526b6594577d288aec2a0d349cd28a870aa8b` |
+| Android signing certificate, SHA-256, RC 1.0.2 to RC 1.0.15, retired December 10, 2026 | `f3325d723db1fb024d4bf668a0b413e2c62b2fdf0a8a4fb0e184dbe7c1b9e108` |
 | apt archive key, fingerprint | `C96D 21CA 2FD9 1F61 9B00 6989 F3BD 793A CDD6 C7D9` |
 | apt keyring file `sanderstek-keep.gpg`, SHA-256 | `8bf57965343626f40fccdd9189dac8236ada08a7c30a9199487b32133bdac423` |
 
-What the chain rests on: the installers, and the values pinned inside them, come from this repository over HTTPS at the moment you run them. Whoever controls this GitHub account could replace an installer, its pinned value and the release together. The values are written here so that a copy of this page you saved earlier, or one from a mirror you trust, gives you something to compare. Android is the exception: once Keep is installed, Android itself refuses an update signed with any other key.
+What the chain rests on: the installers, and the values pinned inside them, come from this repository over HTTPS at the moment you run them. Whoever controls this GitHub account could replace an installer, its pinned value and the release together. The values are written here so that a copy of this page you saved earlier, or one from a mirror you trust, gives you something to compare. Android is the exception: once Keep is installed, Android itself refuses an update signed with any other key. That is also why the change of key at RC 1.0.16 needs a fresh install on a phone. The retired key signs nothing after RC 1.0.15, and an Android file that claims to be RC 1.0.16 or later under the retired key is not ours.
 
 - **Committers, reviewers and approvers.** [Israel Sanders](https://github.com/sanderstekworkplace-blip) owns this repository and approves every release. The AI workers write, test and publish under his direction, and no release goes out that he hasn’t ordered. Outside changes arrive as pull requests and he reviews them.
 - **Builds.** [Release.ps1](Release.ps1) builds the Windows and Android files, and [the Ubuntu guide](docs/ubuntu-wayland.md) the package.

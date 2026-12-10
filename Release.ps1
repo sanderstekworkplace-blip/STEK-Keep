@@ -59,7 +59,7 @@ try {
     flutter build apk --release --split-per-abi --target-platform android-arm64 --no-pub
     $apk = "$scratch/Keep-$stage-$version-Android-arm64.apk"
     Copy-Item -LiteralPath 'build/app/outputs/flutter-apk/app-arm64-v8a-release.apk' -Destination $apk
-    $androidSigner = 'f3325d723db1fb024d4bf668a0b413e2c62b2fdf0a8a4fb0e184dbe7c1b9e108'
+    $androidSigner = 'c85291f6dbe14c05752c79734a9526b6594577d288aec2a0d349cd28a870aa8b'
     $signature = & "$env:ANDROID_HOME/build-tools/36.0.0/apksigner.bat" verify --print-certs $apk
     if ($signature -notcontains "Signer #1 certificate SHA-256 digest: $androidSigner") { throw 'Unexpected Android signer.' }
     $files = foreach ($f in Get-ChildItem -LiteralPath $scratch -File) {

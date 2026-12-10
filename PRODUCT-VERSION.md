@@ -1,12 +1,18 @@
-# Keep — RC 1.0.15
+# Keep — RC 1.0.16
 
 ## Changes
+
+- **Android: a new signing key. Keep on a phone has to be installed fresh, once.** The key that signed every earlier Android release is retired. Its certificate carried more personal detail than a signing certificate needs. The new one says SandersTek and nothing else. Android refuses an update signed with a different key, so RC 1.0.16 does not install over RC 1.0.15 or earlier. Uninstalling Keep deletes the vault on that phone, so first save an encrypted backup, or make sure another paired device has everything. Then uninstall Keep, install RC 1.0.16, and open the backup or pair the phone again. [The steps](docs/android-install.md#coming-from-rc-1015-or-earlier). Later updates install over this one as before. The new key is not registered with Google’s developer verification yet; the Android guide says what that means today.
+
+Windows and Ubuntu are RC 1.0.15 with a new version number and update the usual way. Nothing in the vault changes. RC 1.0.12 to RC 1.0.15 open the same vault.
+
+**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
+
+## RC 1.0.15
 
 - **The Windows installer keeps two versions, not every one.** Each run of the install line used to leave the version before it in the install folder, about 60 MB a time, and nothing ever removed one. It now keeps the version it installed and the one Keep opened from before it, and removes the rest. A version that is still open is left alone and goes at the next install. Your vault is not in that folder and is not touched.
 
 The app is RC 1.0.14 with a new version number. Nothing in the vault changes. RC 1.0.12, RC 1.0.13 and RC 1.0.14 open the same vault.
-
-**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
 
 ## RC 1.0.14
 

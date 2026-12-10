@@ -2,9 +2,9 @@
 
 Keep’s Android build is the file ending in `-Android-arm64.apk` on the [latest release](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/latest). ARM64 is the processor in Android phones and tablets, so that file is the one for your phone. Keep needs Android 7 or later.
 
-Keep comes from this repository, not from an app store. Its package name and signing key are registered with Google’s Android developer verification under SandersTek’s verified developer account, so the APK on this page passes Google’s check for a verified developer. That check is about who signs the app. Google did not review Keep.
+Keep comes from this repository, not from an app store. Its package name is registered with Google’s Android developer verification under SandersTek’s verified developer account. That check is about who signs the app. Google did not review Keep. From RC 1.0.16 the APK is signed with a new key, and as of December 10, 2026 that key is not registered with Google yet. [What that means today](#what-google-is-changing).
 
-There are two ways in. Each one also updates an installed Keep in place and leaves its vault alone.
+There are two ways in. Each one also updates an installed Keep in place and leaves its vault alone, with one exception: RC 1.0.16 does not install over RC 1.0.15 or earlier. If one of those is on the phone, start at [Coming from RC 1.0.15 or earlier](#coming-from-rc-1015-or-earlier).
 
 | Route | You need | Wait |
 | --- | --- | --- |
@@ -12,6 +12,22 @@ There are two ways in. Each one also updates an installed Keep in place and leav
 | [ADB](#with-adb-from-a-computer) | A computer and a USB cable | None |
 
 An APK you built from Keep’s source is a different case. See [A Keep you built yourself](#a-keep-you-built-yourself).
+
+## Coming from RC 1.0.15 or earlier
+
+RC 1.0.16 is signed with a new key. The key that signed RC 1.0.2 to RC 1.0.15 is retired: its certificate carried more personal detail than a signing certificate needs, and the new one says SandersTek and nothing else. Android refuses an update signed with a different key. From a computer, ADB reports `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. So the old Keep has to come off the phone first, and uninstalling it deletes its vault from the phone. This happens once. Releases after RC 1.0.16 update in place again.
+
+1. **Keep what is on the phone.** Use one of these, or both.
+   - A backup: in Keep, open **Room tools → Vault & sync → Vault** and choose **Save encrypted backup**. Save the file outside Keep, for example in Downloads, and keep the password. The file stays on the phone when Keep is uninstalled.
+   - Sync: if the phone syncs with another device, that device has your Figures, conversations and memories. Open Keep on both once more and check that the other device shows your latest messages.
+
+   Neither one carries your providers and API keys. Have the keys at hand, or plan to use **Send providers** from a paired device.
+2. **Uninstall Keep** from the phone.
+3. **Install RC 1.0.16** by either route below.
+4. **Bring your vault back.** With a backup: **Room tools → Vault & sync → Vault → Open backup in a separate vault**, with the file and its password. With sync: pair the phone again as a new device, as in [Set up device sync](../MIGRATION.md#set-up-device-sync). The old pairing does not come back, even from a backup.
+5. **Enter your providers** again, or choose **Send providers** beside the phone on a paired device.
+
+Windows and Ubuntu are not affected. They update the usual way.
 
 ## Samsung Galaxy: turn off Auto Blocker first
 
@@ -83,14 +99,14 @@ Google’s developer verification does not apply to ADB, and there is no waiting
 5. Download the APK to the computer, open a terminal in that folder and run the command below with the file name you downloaded.
 
 ```sh
-adb install -r Keep-RC-1.0.15-Android-arm64.apk
+adb install -r Keep-RC-1.0.16-Android-arm64.apk
 ```
 
 `Success` means Keep is installed. You can turn **USB debugging** off again afterward.
 
 ## A Keep you built yourself
 
-The registration covers the APK SandersTek signs. An APK you build from the source carries your own key, and a phone that checks for a verified developer treats it as unverified. ADB installs it. So does Google’s one-time setup for installing apps from unverified developers by tap, which takes a day because Google makes you wait.
+A registration covers one package name signed with one key. An APK you build from the source carries your own key, and a phone that checks for a verified developer treats it as unverified. ADB installs it. So does Google’s one-time setup for installing apps from unverified developers by tap, which takes a day because Google makes you wait.
 
 1. Turn on **Developer options** as in step 2 above.
 2. Open **Settings → System → Developer options** and turn on **Allow apps from unverified developers**.
@@ -103,4 +119,6 @@ You can turn **Developer options** off again once the setting is on. If the sett
 
 ## What Google is changing
 
-As of December 2026, Google’s FAQ says the checks apply to certified Android devices on Android 8 or later, that they began on September 30, 2026 for named app stores in a few countries, and that APKs downloaded directly are not checked until a worldwide rollout in 2027. Until your phone starts enforcing them, the tap install works as it always has. Keep’s registration was accepted in December 2026, ahead of that rollout. We have not yet had a phone that enforces the check to install Keep on.
+As of December 2026, Google’s FAQ says the checks apply to certified Android devices on Android 8 or later, that they began on September 30, 2026 for named app stores in a few countries, and that APKs downloaded directly are not checked until a worldwide rollout in 2027. Until your phone starts enforcing them, the tap install works as it always has.
+
+Keep’s package name was registered in December 2026 with the key that signed RC 1.0.15 and earlier. RC 1.0.16 is signed with a new key, and as of December 10, 2026 the new key is not registered yet. Google’s console lets a developer add a signing key to a registered package, and for a package it has already seen Google asks for proof that the developer holds the key and may take a day to review it. Until that is done, a phone that enforces the check will not count this APK as registered: ADB installs it, and so does the one-time setup under [A Keep you built yourself](#a-keep-you-built-yourself). This page will say when the new key is registered. We have not yet had a phone that enforces the check to install Keep on.
