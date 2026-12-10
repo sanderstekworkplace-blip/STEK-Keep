@@ -158,6 +158,13 @@ try { & {
             $parent = [IO.Path]::GetDirectoryName($Target)
             return $parent -and [IO.Path]::GetDirectoryName($parent) -ieq $packages
         }
+        # The package Keep opened from before this install is the one to go back to.
+        $before = $null
+        foreach ($path in (Join-Path $root 'active.lnk'), $start) {
+            if (!(Test-Path -LiteralPath $path)) { continue }
+            $target = $shell.CreateShortcut($path).TargetPath
+            if (Test-PackagedTarget $target) { $before = [IO.Path]::GetDirectoryName($target); break }
+        }
         if (!(Test-Path -LiteralPath $bundled) -and !(Test-Path -LiteralPath $launcher)) {
             # Releases from before the launcher get a direct Start shortcut.
             Write-ApplicationLink $start
@@ -182,6 +189,20 @@ try { & {
                 & $launcher --register-link $path $launcher | Out-Null
                 if ($LASTEXITCODE -ne 0) { throw "Could not update Keep shortcut '$path' (exit $LASTEXITCODE)." }
             }
+        }
+
+        # Two versions stay on disk: this one and one to go back to. That is the package Keep
+        # opened from before this install or, when it was already this one, the package
+        # installed last before it. Windows refuses to move a folder that has a running
+        # program in it, so a version that is still open stays until the next install.
+        $others = @(Get-ChildItem -LiteralPath $packages -Directory |
+            Where-Object { $_.Name -notlike '.*' -and $_.FullName -ine $dir } | Sort-Object CreationTimeUtc -Descending)
+        $back = if ($before -and $before -ine $dir -and (Test-Path -LiteralPath $before)) { $before } elseif ($others) { $others[0].FullName }
+        foreach ($old in $others) {
+            if ($old.FullName -ieq $back) { continue }
+            $gone = Join-Path $packages ('.removed-' + [guid]::NewGuid())
+            try { [IO.Directory]::Move($old.FullName, $gone) } catch { continue }
+            Remove-Item -LiteralPath $gone -Recurse -Force
         }
         Write-Host "Keep $($receipt.stage) $($receipt.version) build $($receipt.build) is installed. Open Keep from Start."
     } finally {
