@@ -24,14 +24,13 @@ The next reply on each branch is written from that branch’s messages and none 
 
 ## Take a conversation with you
 
-**Export editable Figure** saves a ZIP with the Figure’s card and album. Turn on **Include current conversation as a readable transcript** and the ZIP also holds the branch that is open, as a text file any editor reads. This is how one starts. It is Mr. Keep Himbo, still working out which coffee is his:
+**Export editable Figure** saves a ZIP with the Figure’s card and album. Turn on **Include current conversation as a readable transcript** and the ZIP also holds the branch that is open, as a text file any editor reads. This one is Mr. Keep Himbo, still working out which coffee is his. Under its title and date, the file starts by saying what is not in it:
+
+> This is the conversation that was open when the Figure was exported: 6 messages. Other branches, earlier versions of revised or regenerated messages, attachments, reply directions, exchanges left out of future replies, memories and the diary are not in this file. Keep does not read this file when the ZIP is imported.
+
+Then the conversation:
 
 ```text
-Conversation with Mr. Keep Himbo
-Written by Keep on 2026-12-09.
-
-This is the conversation that was open when the Figure was exported: 6 messages. Other branches, earlier versions of revised or regenerated messages, attachments, reply directions, exchanges left out of future replies, memories and the diary are not in this file. Keep does not read this file when the ZIP is imported.
-
 You:
 *I hold up two coffees.* Guess which one is yours.
 
@@ -41,7 +40,7 @@ Left one has the lid pushed down harder. That is how mine gets put on.
 *I point at it.* Right?
 ```
 
-It is a copy to read, not a backup. The file holds the open branch only, the ZIP is not encrypted, and Keep does not read the transcript back in. The backup is **Save encrypted backup**, under **Vault**.
+It is a copy to read, not a backup, and the ZIP is not encrypted. The backup is **Save encrypted backup**, under **Vault**.
 
 ## Where your data goes
 
