@@ -2,7 +2,7 @@
 
 Keep’s Android build is the file ending in `-Android-arm64.apk` on the [latest release](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/latest). ARM64 is the processor in Android phones and tablets, so that file is the one for your phone. Keep needs Android 7 or later.
 
-Keep comes from this repository, not from an app store. Its package name is registered with Google’s Android developer verification under SandersTek’s verified developer account. That check is about who signs the app. Google did not review Keep. From RC 1.0.16 the APK is signed with a new key, and as of December 10, 2026 that key is not registered with Google yet. [What that means today](#what-google-is-changing).
+Keep comes from this repository, not from an app store. Its package name and signing key are registered with Google’s Android developer verification under SandersTek’s verified developer account, so the APK on this page passes Google’s check for a verified developer. That check is about who signs the app. Google did not review Keep.
 
 There are two ways in. Each one also updates an installed Keep in place and leaves its vault alone, with one exception: RC 1.0.16 does not install over RC 1.0.15 or earlier. If one of those is on the phone, start at [Coming from RC 1.0.15 or earlier](#coming-from-rc-1015-or-earlier).
 
@@ -121,4 +121,4 @@ You can turn **Developer options** off again once the setting is on. If the sett
 
 As of December 2026, Google’s FAQ says the checks apply to certified Android devices on Android 8 or later, that they began on September 30, 2026 for named app stores in a few countries, and that APKs downloaded directly are not checked until a worldwide rollout in 2027. Until your phone starts enforcing them, the tap install works as it always has.
 
-Keep’s package name was registered in December 2026 with the key that signed RC 1.0.15 and earlier. RC 1.0.16 is signed with a new key, and as of December 10, 2026 the new key is not registered yet. Google’s console lets a developer add a signing key to a registered package, and for a package it has already seen Google asks for proof that the developer holds the key and may take a day to review it. Until that is done, a phone that enforces the check will not count this APK as registered: ADB installs it, and so does the one-time setup under [A Keep you built yourself](#a-keep-you-built-yourself). This page will say when the new key is registered. We have not yet had a phone that enforces the check to install Keep on.
+Keep’s registration was accepted in December 2026, ahead of that rollout. The key that signs RC 1.0.16 and later was added to it on December 10, 2026. The retired key that signed RC 1.0.15 and earlier is still listed there. We have not yet had a phone that enforces the check to install Keep on.

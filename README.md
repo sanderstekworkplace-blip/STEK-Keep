@@ -85,7 +85,7 @@ Keep’s Windows build carries no signature from a certificate authority Microso
 
 ARM64 means your Android phone or tablet. Download [Keep-RC-1.0.16-Android-arm64.apk](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.16/Keep-RC-1.0.16-Android-arm64.apk) on it, open the file and allow the install. Keep needs Android 7 or later. If RC 1.0.15 or earlier is on the phone, [read this first](docs/android-install.md#coming-from-rc-1015-or-earlier): this one release does not install over it.
 
-Keep’s package name is registered with Google’s Android developer verification. Google checked who SandersTek is. It didn’t review Keep. RC 1.0.16 is signed with a new key, and as of December 10, 2026 that key is not registered with Google yet. A registration ties a package name to a key, so until the new key is added, a phone that checks for a verified developer won’t count this APK as registered. Google’s FAQ says directly downloaded APKs are not checked until a worldwide rollout in 2027, and ADB installs Keep either way.
+Keep’s package and signing key are registered with Google’s Android developer verification. Google checked who SandersTek is. It didn’t review Keep. The key that signs RC 1.0.16 was added to the registration on December 10, 2026. Google says a registered app installs by tap the way it always has, including on a phone that checks for a verified developer.
 
 On a Samsung Galaxy, turn off Auto Blocker first. If the phone still refuses, ADB from a computer installs it: turn on USB debugging, connect the phone and run `adb install -r Keep-RC-1.0.16-Android-arm64.apk`. [Every step](docs/android-install.md)
 
@@ -232,7 +232,7 @@ Keep’s releases are signed with SandersTek’s own keys, and each release is b
 | Release file | Signed with | Checked by |
 | --- | --- | --- |
 | Windows ZIP | SandersTek’s publisher certificate, self-issued | The installer, against a thumbprint pinned in [Install-Windows.ps1](Install-Windows.ps1) |
-| Android APK | SandersTek’s Android signing key | Android, on every install and update |
+| Android APK | SandersTek’s Android signing key, registered with Google’s developer verification | Android, on every install and update |
 | Ubuntu package list | SandersTek’s apt archive key | `apt`, against a key whose hash is pinned in [Install-Ubuntu.sh](Install-Ubuntu.sh) |
 
 The same keys, written out:
