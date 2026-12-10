@@ -1,12 +1,30 @@
-# Keep — RC 1.0.16
+# Keep — RC 1.0.17
 
 ## Changes
+
+- **Deleting something removes it from your sync project.** Before this version, a synced vault kept an encrypted marker in your Firebase project for every record you had deleted, and every list of changes any device had ever published. Firebase could not read them, but they stayed and they grew. Now, when you delete or erase, Keep publishes one signed list of the records that exist, then erases the deleted record’s encrypted content, the lists that named it and everything older than the new list. No marker of the record is kept in the project or on a device. Each paired device drops the record at its next sync.
+
+- **Your project holds what exists, not a history.** It holds one encrypted object for each record, one list of them and at most 32 later changes. A new device downloads the records that exist, eight at a time. Before, it read every change ever published, one request each, which took many minutes on a vault in long use.
+
+- **The first sync after the update clears what earlier versions left.** It happens by itself. Keep uploads each record once more, then erases the old markers and history from your project. On a large vault this takes a few minutes. Your other devices then download the vault again at their next sync.
+
+- **Update every paired device.** RC 1.0.16 and earlier cannot read the new list. Once one device has synced with RC 1.0.17, a device on an earlier version shows **Sync requires attention**, with “Invalid signed vault changes.” under **Last sync diagnostic**, and keeps everything it has. Update it and it syncs. A vault that is not synced is not affected.
+
+- **Clean up synced history is now Replace synced vault with this device.** It does what it did: your project then holds this device’s vault and nothing else, and other devices adopt it. There is no longer a history for it to clean.
+
+- **A pairing QR shown before a deletion is refused.** The new device says “The vault changed after this invitation was shown. Show a fresh pairing QR.”
+
+A record deleted on one device and edited on another before the two had synced stays deleted, as before. A record one device made and has not sent yet stays and is sent.
+
+Nothing in the local vault changes for Windows, Android or Ubuntu. RC 1.0.12 to RC 1.0.16 open the same vault file, but cannot sync with a vault that RC 1.0.17 has synced.
+
+**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
+
+## RC 1.0.16
 
 - **Android: a new signing key. Keep on a phone has to be installed fresh, once.** The key that signed every earlier Android release is retired. Its certificate carried more personal detail than a signing certificate needs. The new one says SandersTek and nothing else. Android refuses an update signed with a different key, so RC 1.0.16 does not install over RC 1.0.15 or earlier. Uninstalling Keep deletes the vault on that phone, so first save an encrypted backup, or make sure another paired device has everything. Then uninstall Keep, install RC 1.0.16, and open the backup or pair the phone again. [The steps](docs/android-install.md#coming-from-rc-1015-or-earlier). Later updates install over this one as before. The new key was added to Keep’s registration with Google’s developer verification on December 10, 2026.
 
 Windows and Ubuntu are RC 1.0.15 with a new version number and update the usual way. Nothing in the vault changes. RC 1.0.12 to RC 1.0.15 open the same vault.
-
-**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
 
 ## RC 1.0.15
 

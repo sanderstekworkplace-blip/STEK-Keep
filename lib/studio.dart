@@ -911,8 +911,9 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
       valueListenable: roomPreferences,
       builder: (_, values, _) => PreferencesPage(
         values,
-        // Restoring a default is an explicit value. A permanent ledger
-        // tombstone would prevent this preference from being edited again.
+        // Restoring a default is an explicit value, an ordinary edit. A
+        // deletion would outrank a choice made on another device before the
+        // two had synced.
         (key, value) => widget.vault.db.execute(
           'INSERT INTO preferences VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE value!=excluded.value',
           ['$_optionPrefix$key', value],

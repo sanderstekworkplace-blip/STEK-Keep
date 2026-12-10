@@ -407,6 +407,26 @@ class VaultSync {
     }
   }
 
+  /// Tests answer every request from an in-memory project. The exchange,
+  /// its signatures and its encryption run unchanged above this point.
+  @visibleForTesting
+  static Future<({int status, String body, String? etag, DateTime date})>
+  Function(String method, Uri url, String? body, String? match)?
+  wire;
+
+  /// Tests publish a deletion the way RC 1.0.16 and earlier did, as a marker
+  /// with no whole list, to build the history that an upgraded vault holds.
+  @visibleForTesting
+  static bool publishAsBefore = false;
+
+  /// The names the project holds under `frames` or `objects` for this vault.
+  @visibleForTesting
+  Future<Set<String>> stored(String collection) => _exclusive(() async {
+    await _identity();
+    final held = (await _get(collection)).body as Map? ?? const {};
+    return held.keys.cast<String>().toSet();
+  });
+
   // A recovery reads and writes with the recovery account's own token.
   Uri _url(String path, [String? auth]) => Uri.parse(
     '$_database/islands3/${_code!.split('.')[1]}${path.isEmpty ? '' : '/$path'}.json',
@@ -419,6 +439,24 @@ class VaultSync {
     bool tag = false,
   }) async {
     if (_interrupted) throw TimeoutException('Sync paused by Android.');
+    final answer = wire;
+    if (answer != null) {
+      final res = await answer(
+        method,
+        url,
+        body == null ? null : jsonEncode(body),
+        match,
+      );
+      if (url.origin == _database && res.status == 200) _observeTime(res.date);
+      if (res.status != 412 && (res.status < 200 || res.status >= 300)) {
+        throw SyncRefused(method, res.status, refusalReason(res.body));
+      }
+      return (
+        body: res.body.isEmpty ? null : jsonDecode(res.body),
+        tag: res.etag,
+        status: res.status,
+      );
+    }
     final client = _client ??= (privateClient()
       ..connectionTimeout = const Duration(seconds: 8));
     try {
@@ -608,8 +646,8 @@ class VaultSync {
     'figure': row['figure'],
   };
   // Apply verified record state, using the same conflict rule regardless of
-  // arrival order. A remote tombstone is not a reversible visibility toggle;
-  // an offline edit cannot restore a record after explicit deletion. Draft
+  // arrival order. A deletion waiting here is not a reversible visibility
+  // toggle; an edit from elsewhere cannot restore the record. Draft
   // route settings and private credentials are not equivalent to portable
   // route changes. Preserve the distinction so receiving a redacted route
   // cannot overwrite the recipient's own local endpoint configuration.
@@ -701,7 +739,8 @@ class VaultSync {
         [for (final c in writable) row[c]],
       );
     }
-    // An orphaned record is stored as a tombstone and published as a purge.
+    // An orphaned record is stored as deleted here. The next whole list this
+    // device publishes leaves it out.
     await tx.execute('INSERT OR REPLACE INTO sync_rows VALUES(?,?,?,?,?,?,?)', [
       kind,
       id,
@@ -719,9 +758,9 @@ class VaultSync {
   // photo, an attachment of a deleted turn, a What If room whose parent was
   // deleted or has not been sent. Settle them with each foreign key's own
   // action: the room detaches (SET NULL); any other record is deleted and its
-  // DELETE trigger publishes the tombstone. A deleted reply strands its own
-  // replies, so repeat until nothing is stranded. Without this the deferred
-  // constraint fails the pull's commit on every later attempt.
+  // DELETE trigger marks it for the next whole list. A deleted reply strands
+  // its own replies, so repeat until nothing is stranded. Without this the
+  // deferred constraint fails the pull's commit on every later attempt.
   static Future<void> _settleReferences(
     SqliteWriteContext tx, {
     required bool checkpoint,

@@ -46,7 +46,7 @@ It is a copy to read, not a backup, and the ZIP is not encrypted. The backup is 
 
 - **On your device:** Figures, conversations, memories and attachments, in an encrypted vault.
 - **To your model provider, every time you ask for a reply:** the instructions, the selected conversation context, and the Figure and profile material for that request. The provider can be a server on your own machine.
-- **To your own Firebase project, only if you set up sync:** encrypted records, plus metadata such as device identifiers, sizes and timing.
+- **To your own Firebase project, only if you set up sync:** encrypted records, plus metadata such as device identifiers, sizes and timing. What you delete in Keep is erased from the project at the next sync.
 
 There is no Keep account and no Keep server. [The privacy page](../PRIVACY.md) lists every outside service Keep can contact.
 

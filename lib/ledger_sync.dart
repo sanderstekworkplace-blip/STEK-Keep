@@ -1,7 +1,25 @@
 part of 'sync.dart';
 
 typedef _Tip = ({int n, String hash, int revision, String writer, String? tag});
-typedef _Frame = ({int n, String hash, int gen, bool reset, List changes});
+// A frame is one of three kinds. A change lists the records one device
+// edited. A whole list (`whole`) names every record that exists after an
+// ordinary merge: it is published whenever a deletion is, and a record absent
+// from it is deleted. A cleanup (`reset`) is the owner's explicit override,
+// which also replaces what other devices had not yet sent. The last two start
+// the history again: nothing before them is read, and it is erased.
+typedef _Frame = ({
+  int n,
+  String hash,
+  int gen,
+  String by,
+  bool reset,
+  bool whole,
+  List changes,
+});
+
+// A whole list is also published once this many changes have followed the
+// last one, so a new device never downloads a long history.
+const _longestHistory = 32;
 final _address = RegExp(r'^KV3\.[A-Za-z0-9_-]{1,128}\.[A-Za-z0-9_-]{43}$');
 dynamic _unwrap(String text) =>
     jsonDecode(utf8.decode(wireBytes(text.substring(4))));
@@ -26,6 +44,15 @@ extension ProtectedVault on VaultSync {
             "SELECT 1 FROM sqlite_schema WHERE name='ledger_witness'",
           ) !=
           null) {
+        // Vaults paired before RC 1.0.17 did not record which key generation
+        // sealed a published record. Without it the record is sealed again
+        // the first time a whole list is published.
+        if (await tx.getOptional(
+              "SELECT 1 FROM pragma_table_info('ledger_objects') WHERE name='gen'",
+            ) ==
+            null) {
+          await tx.execute('ALTER TABLE ledger_objects ADD COLUMN gen INTEGER');
+        }
         return;
       }
       await tx.executeMultiple(
@@ -34,7 +61,7 @@ extension ProtectedVault on VaultSync {
         CREATE TABLE ledger_witness(n INTEGER PRIMARY KEY, hash TEXT NOT NULL);
         CREATE TABLE ledger_publications(hash TEXT PRIMARY KEY, base INTEGER NOT NULL);
         CREATE TABLE ledger_objects(ref TEXT PRIMARY KEY, name TEXT UNIQUE,
-          publication TEXT REFERENCES ledger_publications ON DELETE SET NULL);''',
+          publication TEXT REFERENCES ledger_publications ON DELETE SET NULL, gen INTEGER);''',
       );
       await VaultSync._trackContent(tx);
     });
@@ -473,10 +500,12 @@ extension ProtectedVault on VaultSync {
     );
   }
 
-  // Walk backward to this installation's durable witness before touching any
-  // content. Fold forward through verified frames to find the current blobs.
-  // Older ciphertext can then be physically erased while its signed history
-  // still proves continuity to a long-offline or newly recovered device.
+  // Walk backward to this installation's durable witness, or to the newest
+  // whole list or cleanup if that comes first, before touching any content.
+  // Fold forward through verified frames to find the current blobs. Content
+  // the history no longer names is erased from the project, and so are the
+  // frames under a whole list or cleanup: a long-offline or newly recovered
+  // device starts from that list, which a member signed.
   // Pull has two phases: verify the remote history and materialize its selected
   // content, then apply that state with the witness in one local transaction.
   // If validation or application fails, keep the previously witnessed state.
@@ -514,8 +543,25 @@ extension ProtectedVault on VaultSync {
     // head must still descend from this witness before anything is published.
     var hash = head.hash;
     final frames = <_Frame>[];
-    for (var n = head.n; n > local.n; n--) {
-      final frame = jsonDecode(await _readBlob('frames', hash)) as List;
+    // The newest whole list or cleanup is where this history starts. What
+    // preceded it has been erased from the project, so nothing older is read.
+    var based = false;
+    for (var n = head.n; n > local.n && !based; n--) {
+      final List frame;
+      try {
+        frame = jsonDecode(await _readBlob('frames', hash)) as List;
+      } on StateError {
+        // A whole list published during this read erases the frames under it.
+        if (retry &&
+            _tip((await _get('control/head')).body).hash != head.hash) {
+          return _pullLedger(
+            invitation: invitation,
+            retry: false,
+            apply: apply,
+          );
+        }
+        rethrow;
+      }
       if (frame.length != 7 || frame[0] != n || !validHead(n - 1, frame[1])) {
         throw const FormatException('Broken vault history sequence.');
       }
@@ -531,12 +577,13 @@ extension ProtectedVault on VaultSync {
         ...binding,
         commitment(frame[5]),
       ], frame[6]);
-      final (reset, changes) = switch (await openField(
+      final (reset, whole, changes) = switch (await openField(
         keys.key(epoch.generation, 'frames'),
         binding,
         frame[5],
       )) {
-        [bool reset, List changes] => (reset, changes),
+        [bool reset, List changes] => (reset, false, changes),
+        ['whole', List changes] => (false, true, changes),
         _ => throw const FormatException('Invalid signed vault changes.'),
       };
       if (n == head.n &&
@@ -549,21 +596,37 @@ extension ProtectedVault on VaultSync {
         n: n,
         hash: hash,
         gen: frame[4],
+        by: frame[3],
         reset: reset,
+        whole: whole,
         changes: changes,
       ));
+      based = reset || whole;
       hash = frame[1];
     }
-    if (hash != local.hash) {
+    if (!based && hash != local.hash) {
       throw StateError('The signed history forks from this device’s witness.');
     }
     // Every membership boundary and the invitation name a head this history
-    // must contain.
+    // must contain. A boundary older than the start of the history cannot be
+    // read any more. The frame that starts the history was signed by a device
+    // that was a member at that position, which is what the boundary proved.
     final fresh = {for (final f in frames) f.n: f.hash};
+    final start = based
+        ? frames.last.n
+        : (await vault.db.get('SELECT min(n) AS n FROM ledger_witness'))['n']
+                  as int? ??
+              0;
+    if (invitation != null && invitation[5] < start) {
+      throw StateError(
+        'The vault changed after this invitation was shown. Show a fresh pairing QR.',
+      );
+    }
     for (final [n, expected] in [
       for (final cert in roster.chain) (cert[0] as List).sublist(7, 9),
       if (invitation != null) invitation.sublist(5, 7),
     ]) {
+      if (n != 0 && n < start) continue;
       final actual = n == 0
           ? ledgerGenesis
           : fresh[n] ??
@@ -577,21 +640,53 @@ extension ProtectedVault on VaultSync {
         );
       }
     }
-    if (!apply) return head;
+    if (!apply) {
+      // A cleanup replaces frames this device has read and will not apply.
+      // They are journalled like a publication of its own that lost: erased
+      // once the cleanup stands, left alone if this device applies them later.
+      // The content they name goes with them.
+      await vault.db.writeTransaction((tx) async {
+        await tx.executeBatch(
+          'INSERT OR IGNORE INTO ledger_publications VALUES(?,?)',
+          [
+            for (final f in frames) [f.hash, f.n - 1],
+          ],
+        );
+        await tx.executeBatch(
+          'INSERT OR IGNORE INTO ledger_objects(ref,publication) VALUES(?,?)',
+          [
+            for (final f in frames)
+              for (final item in f.changes)
+                if (item case [
+                  String _,
+                  String ref,
+                  int _,
+                ] when validDigest(ref))
+                  [ref, f.hash],
+          ],
+        );
+      });
+      return head;
+    }
     final refs = <String, ({String ref, int gen})>{};
     final obsolete = <String>{}, seenNames = <String>{};
-    var reset = false, ownReset = false;
+    // A list or cleanup this device signed and still holds in its journal is
+    // its own publication: its records here are that list or newer. Frames it
+    // only read ahead of a cleanup are journalled too, under other signers.
+    var reset = false, whole = false, own = false;
     for (final frame in frames.reversed) {
-      if (frame.reset) {
+      if (frame.reset || frame.whole) {
         obsolete.addAll(refs.values.map((p) => p.ref));
         refs.clear();
-        reset = true;
-        ownReset =
+        reset = frame.reset;
+        whole = frame.whole;
+        own =
+            frame.by == device.uid &&
             await vault.db.getOptional(
-              'SELECT hash FROM ledger_publications WHERE hash=?',
-              [frame.hash],
-            ) !=
-            null;
+                  'SELECT hash FROM ledger_publications WHERE hash=?',
+                  [frame.hash],
+                ) !=
+                null;
       }
       for (final item in frame.changes) {
         if (item case [
@@ -608,13 +703,38 @@ extension ProtectedVault on VaultSync {
         }
       }
     }
+    // A whole list repeats the reference of every record that did not change.
+    // A record this device already applied from the same reference is not
+    // downloaded again. A cleanup seals everything afresh, so it reads all.
+    final held = {
+      if (!reset)
+        for (final row in await vault.db.getAll(
+          'SELECT name,ref FROM ledger_objects WHERE name IS NOT NULL',
+        ))
+          row['name'] as String: row['ref'] as String,
+    };
+    final wanted = [
+      for (final e in refs.entries)
+        if (held[e.key] != e.value.ref) e,
+    ];
     final rows = <String, _Row>{};
+    final opener = keys;
     try {
-      for (final MapEntry(key: name, value: (:ref, :gen)) in refs.entries) {
-        final box = await _readBlob('objects', ref);
-        rows[name] = Map.from(
-          await openField(keys.key(gen, 'objects'), ['row', _code, name], box),
-        );
+      for (var i = 0; i < wanted.length; i += _together) {
+        await Future.wait([
+          for (final MapEntry(key: name, value: (:ref, :gen))
+              in wanted.skip(i).take(_together))
+            () async {
+              final box = await _readBlob('objects', ref);
+              rows[name] = Map.from(
+                await openField(opener.key(gen, 'objects'), [
+                  'row',
+                  _code,
+                  name,
+                ], box),
+              );
+            }(),
+        ]);
       }
     } on StateError {
       // Another writer can supersede and prune a blob while this reader is
@@ -624,20 +744,76 @@ extension ProtectedVault on VaultSync {
       }
       rethrow;
     }
+    // The frames under the start of the history are erased from the project
+    // before this device forgets their names. Erasing is repeatable, so a
+    // pull that stops after this point erases them again on its next attempt.
+    if (based) {
+      await _erase('frames', [
+        for (final row in await vault.db.getAll(
+          'SELECT hash FROM ledger_witness WHERE n<?',
+          [start],
+        ))
+          row['hash'] as String,
+      ]);
+    }
     var changed = 0;
     await vault.db.writeTransaction((tx) async {
       await tx.execute('UPDATE sync_meta SET pulling=1');
       await tx.execute('PRAGMA defer_foreign_keys=ON');
-      if (reset) {
+      if (whole) {
+        // A record this device has seen published and the list itself does
+        // not name was deleted on another device. It goes with its revision,
+        // so the same record made again by a later change arrives as new. A
+        // record this device made and has not sent yet is in neither set and
+        // stays. The publisher deletes nothing: what it holds is the list, or
+        // something it made while the list was on its way.
+        final listed = {for (final item in frames.last.changes) item[0]};
+        final published = [
+          for (final row in await tx.getAll(
+            'SELECT name FROM ledger_objects WHERE name IS NOT NULL',
+          ))
+            row['name'] as String,
+        ];
+        await tx.execute(
+          'UPDATE ledger_objects SET name=NULL WHERE name IS NOT NULL',
+        );
+        for (final name in own ? const <String>[] : published) {
+          if (listed.contains(name)) continue;
+          final cut = name.indexOf('_'),
+              kind = name.substring(0, cut),
+              id = name.substring(cut + 1);
+          if (kind != 'heads' && _columns.containsKey(kind)) {
+            final removed = await tx.execute(
+              'DELETE FROM $kind WHERE ${_recordKey(kind)}=? RETURNING 1',
+              [id],
+            );
+            changed += removed.length;
+          }
+          await tx.execute('DELETE FROM sync_rows WHERE kind=? AND id=?', [
+            kind,
+            id,
+          ]);
+        }
+        // A deletion waiting here for a record the list already lacks has
+        // nothing left to send.
+        for (final row in await tx.getAll(
+          'SELECT kind,id FROM sync_rows WHERE gone=1',
+        )) {
+          if (!listed.contains('${row['kind']}_${row['id']}')) {
+            await tx.execute('DELETE FROM sync_rows WHERE kind=? AND id=?', [
+              row['kind'],
+              row['id'],
+            ]);
+          }
+        }
+      } else if (reset) {
         // A checkpoint replaces replicated records. Preserve private drafts,
         // session identifiers and files of surviving Figures. The publisher
         // can also have newer local edits made during the network round trip.
         await tx.execute(
           'UPDATE ledger_objects SET name=NULL WHERE name IS NOT NULL',
         );
-        if (ownReset) {
-          await tx.execute('UPDATE sync_rows SET dirty=0 WHERE gone=1');
-        } else {
+        if (!own) {
           // A first admission merges the joining profile. Only names present
           // in signed history are subject to its earlier cleanup. An already
           // enrolled replica instead adopts the explicitly authoritative set.
@@ -670,22 +846,40 @@ extension ProtectedVault on VaultSync {
           }
         }
       }
-      final ordered = rows.keys.toList()
+      final ordered = refs.keys.toList()
         ..sort((a, b) => _order(a).compareTo(_order(b)));
       for (final name in ordered) {
-        if (await _accept(tx, name, rows[name]!)) changed++;
-        final ref = refs[name]!.ref;
+        final row = rows[name];
+        if (row != null && await _accept(tx, name, row)) changed++;
+        final (:ref, :gen) = refs[name]!;
         await tx.execute(
           'UPDATE ledger_objects SET name=NULL WHERE name=? AND ref!=?',
           [name, ref],
         );
         await tx.execute(
-          'INSERT OR REPLACE INTO ledger_objects(name,ref) VALUES(?,?)',
-          [name, ref],
+          'INSERT OR REPLACE INTO ledger_objects(name,ref,gen) VALUES(?,?,?)',
+          [name, ref, gen],
         );
       }
-      if (reset || ordered.isNotEmpty) {
-        await VaultSync._settleReferences(tx, checkpoint: reset);
+      if (based || ordered.isNotEmpty) {
+        await VaultSync._settleReferences(tx, checkpoint: based);
+      }
+      if (whole || own) {
+        // Deleted here and absent from what was published: nothing is left to
+        // send, and no marker of the record is kept. Deleted here and still
+        // published (a deletion made while the list was on its way, or of a
+        // record that arrived with it): it goes out with the next whole list
+        // this device publishes.
+        for (final row in await tx.getAll(
+          'SELECT kind,id FROM sync_rows WHERE gone=1',
+        )) {
+          if (!refs.containsKey('${row['kind']}_${row['id']}')) {
+            await tx.execute('DELETE FROM sync_rows WHERE kind=? AND id=?', [
+              row['kind'],
+              row['id'],
+            ]);
+          }
+        }
       }
       await tx.executeBatch(
         'INSERT OR IGNORE INTO ledger_objects(ref) VALUES(?)',
@@ -693,6 +887,9 @@ extension ProtectedVault on VaultSync {
           for (final ref in obsolete) [ref],
         ],
       );
+      if (based) {
+        await tx.execute('DELETE FROM ledger_witness WHERE n<?', [start]);
+      }
       await tx.executeBatch('INSERT INTO ledger_witness VALUES(?,?)', [
         for (final f in frames.reversed) [f.n, f.hash],
       ]);
@@ -717,22 +914,70 @@ extension ProtectedVault on VaultSync {
     );
   }
 
+  // Requests that do not depend on each other go out this many at a time.
+  static const _together = 8;
+
+  Future<void> _erase(String collection, List<String> refs) async {
+    for (var i = 0; i < refs.length; i += _together) {
+      await Future.wait([
+        for (final ref in refs.skip(i).take(_together))
+          _request('DELETE', _url('$collection/$ref')),
+      ]);
+    }
+  }
+
   // The shared conditional head orders publication. The local snapshot is
   // taken before remote exchange; new local edits remain pending, not part
   // of an already assembled frame. Do not mark all rows clean merely because
   // a request succeeded. A successful publication and acknowledgement of the
   // exact local revision are distinct events. A competing publisher causes
   // another pull/rebase, not blind replacement of its history.
+  //
+  // A deletion is never published as a marker. The device publishes a whole
+  // list without the record, and every reader then erases the history, the
+  // content and any older marker that the list replaced. The project is left
+  // holding nothing that names the record. Records that did not change keep
+  // their stored content: the list repeats their references.
   Future<bool> _publishLedger(_Tip base, {required bool replace}) async {
     final device = await _identity(), keys = _keys!;
     final gen = keys.roster.generation, rev = keys.roster.version;
     final staged = <String, String>{}, pointers = <List>[];
+    var whole = false;
     await vault.db.readTransaction((tx) async {
+      final start =
+          (await tx.get('SELECT min(n) AS n FROM ledger_witness'))['n']
+              as int? ??
+          0;
+      whole =
+          !replace &&
+          !VaultSync.publishAsBefore &&
+          (base.n - start >= _longestHistory ||
+              await tx.getOptional('SELECT 1 FROM sync_rows WHERE gone=1') !=
+                  null ||
+              // A publication of this device's own that is still unresolved
+              // after the pull was aimed at this head and has not landed.
+              // Its frame and content stay in the project until a successor
+              // takes its place, and may hold a record deleted since. The
+              // list is that successor, whether or not anything else changed.
+              await tx.getOptional('SELECT 1 FROM ledger_publications') !=
+                  null);
+      final stored = {
+        if (whole)
+          for (final row in await tx.getAll(
+            'SELECT name,ref,gen FROM ledger_objects WHERE name IS NOT NULL AND gen IS NOT NULL',
+          ))
+            row['name'] as String: [row['ref'], row['gen']],
+      };
       final items = await tx.getAll(
-        'SELECT * FROM sync_rows WHERE ${replace ? 'gone=0' : 'dirty=1'}',
+        'SELECT * FROM sync_rows WHERE ${replace || whole ? 'gone=0' : 'dirty=1'}',
       );
       for (final item in items) {
         final name = '${item['kind']}_${item['id']}';
+        final kept = item['dirty'] == 0 ? stored[name] : null;
+        if (kept != null) {
+          pointers.add([name, ...kept]);
+          continue;
+        }
         final box = await sealField(keys.key(gen, 'objects'), [
           'row',
           _code,
@@ -743,11 +988,11 @@ extension ProtectedVault on VaultSync {
         pointers.add([name, ref, gen]);
       }
     });
-    if (pointers.isEmpty && !replace) return true;
+    if (pointers.isEmpty && !replace && !whole) return true;
     final prefix = [base.n + 1, base.hash, rev, device.uid, gen];
     final binding = ['frame', _code, ...prefix];
     final box = await sealField(keys.key(gen, 'frames'), binding, [
-      replace,
+      whole ? 'whole' : replace,
       pointers,
     ]);
     final frame = jsonEncode([
@@ -768,8 +1013,12 @@ extension ProtectedVault on VaultSync {
         ],
       );
     });
-    for (final e in staged.entries) {
-      await _storeBlob('objects', e.key, e.value);
+    final uploads = staged.entries.toList();
+    for (var i = 0; i < uploads.length; i += _together) {
+      await Future.wait([
+        for (final e in uploads.skip(i).take(_together))
+          _storeBlob('objects', e.key, e.value),
+      ]);
     }
     await _storeBlob('frames', hash, frame);
     final saved = await _request(
@@ -794,9 +1043,13 @@ extension ProtectedVault on VaultSync {
     // write after a restart. An unaccepted publication's blobs are garbage
     // only once a verified successor makes that base ETag permanently
     // obsolete. Deleting that journal entry releases staged objects via FK.
+    // A publication whose position now lies under the start of the history
+    // lost as well, or won and was replaced: its frame is erased either way.
     final jobs = await vault.db.getAll('''
       SELECT p.hash, w.hash AS winner FROM ledger_publications p
-      JOIN ledger_witness w ON w.n=p.base+1''');
+      LEFT JOIN ledger_witness w ON w.n=p.base+1
+      WHERE w.n IS NOT NULL
+        OR p.base+1<(SELECT coalesce(min(n),0) FROM ledger_witness)''');
     for (final job in jobs) {
       if (job['hash'] != job['winner']) {
         await _request('DELETE', _url('frames/${job['hash']}'));
@@ -806,17 +1059,22 @@ extension ProtectedVault on VaultSync {
       ]);
     }
     // Any surviving member can finish erasing superseded ciphertext if its
-    // publisher dies just after committing a deletion. Frames retain signed
-    // commitments, while fresh nonces prevent later writes reusing old blobs.
+    // publisher dies just after committing a deletion. Fresh nonces prevent
+    // later writes reusing old blobs.
     // Ledger exchanges are serialized on this vault handle. Resolve all live
     // references in one read and retain each pending row until deletion succeeds.
-    final garbage = await vault.db.getAll(
-      'SELECT ref FROM ledger_objects WHERE name IS NULL AND publication IS NULL',
-    );
-    for (final row in garbage) {
-      final ref = row['ref'];
-      await _request('DELETE', _url('objects/$ref'));
-      await vault.db.execute('DELETE FROM ledger_objects WHERE ref=?', [ref]);
+    final garbage = [
+      for (final row in await vault.db.getAll(
+        'SELECT ref FROM ledger_objects WHERE name IS NULL AND publication IS NULL',
+      ))
+        row['ref'] as String,
+    ];
+    for (var i = 0; i < garbage.length; i += _together) {
+      final refs = garbage.skip(i).take(_together).toList();
+      await _erase('objects', refs);
+      await vault.db.executeBatch('DELETE FROM ledger_objects WHERE ref=?', [
+        for (final ref in refs) [ref],
+      ]);
     }
   }
 

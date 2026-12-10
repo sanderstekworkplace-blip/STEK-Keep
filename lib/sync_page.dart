@@ -518,11 +518,11 @@ class _SyncPageState extends State<SyncPage> with PageOperation<SyncPage> {
             await showRecovery();
           }
         }),
-      button('Clean up synced history', () async {
+      button('Replace synced vault with this device', () async {
         if (await confirm(
-          'Replace synced history?',
-          'Other devices adopt this vault, including its deletions, when they reconnect. Edits they have not synced yet are replaced too.',
-          'Replace synced history',
+          'Replace the synced vault?',
+          'Your project then holds this device’s vault and nothing else. Other devices adopt it when they reconnect. Edits they have not synced yet are replaced too.',
+          'Replace synced vault',
         )) {
           await sync.cleanup();
         }

@@ -594,7 +594,7 @@ class Vault {
       'DELETE FROM diaries WHERE figure=?',
       'DELETE FROM memories WHERE figure=? AND pinned=0',
       // Retained memories are standalone after an erase. Publish the detached
-      // row with the transcript tombstones so peers also lose its source links.
+      // row with the transcript's deletion so peers also lose its source links.
       "UPDATE memories SET sources='[]' WHERE figure=? AND sources!='[]'",
       """DELETE FROM assets WHERE figure=? AND
         (kind IN ('fictional thought','excluded transcript','source transcript','attachment','memory for review')
@@ -764,8 +764,8 @@ class Vault {
     String figure,
     Map<PortraitVariant, Rect> crops,
   ) async {
-    // Reset is a full-image rectangle. A sync tombstone would permanently
-    // block a later crop for this photo and orientation.
+    // Reset is a full-image rectangle, an ordinary edit. A deletion would
+    // outrank a crop made on another device before the two had synced.
     for (final entry in crops.entries) {
       final rect = entry.value, variant = entry.key.name;
       await tx.execute(

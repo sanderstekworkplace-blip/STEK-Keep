@@ -42,6 +42,8 @@ flutter test --no-pub
 
 To check Unsay after a composer or vault change, run `flutter test --no-pub test/vault_test.dart --plain-name unsay`. This exercises a successful withdrawal and a rejected one. In the latter case, closing and reopening the Figure must preserve both the original message and the edit that was waiting to be saved.
 
+The device sync tests in `test/ledger_test.dart` run two or more devices against a project held in memory: pairing, deletion, a device that was away, a vault paired by an earlier version, removal, replacement and recovery. They need the device-key library. Copy `keep-sodium.dll` from a Windows build to the folder that holds `flutter_tester.exe` (`bin/cache/artifacts/engine/windows-x64` in the Flutter SDK). Without it they are skipped. With `KEEP_LEDGER_DATABASE` and `KEEP_LEDGER_WEB_KEY` set to a Firebase project's database URL and web API key, the same tests run against that project over the network, under its rules, and retire each vault they made.
+
 The [CodeQL workflow](../.github/workflows/codeql.yml) traces the Windows x64 debug build for C/C++ and the Android ARM64 debug build for Java/Kotlin. It runs on pull requests to main, pushes to main and a weekly schedule. Use Flutter analysis and tests for the shared Dart application.
 
 ## Development kit

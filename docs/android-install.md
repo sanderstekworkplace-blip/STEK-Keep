@@ -4,7 +4,7 @@ Keep’s Android build is the file ending in `-Android-arm64.apk` on the [latest
 
 Keep comes from this repository, not from an app store. Its package name and signing key are registered with Google’s Android developer verification under SandersTek’s verified developer account, so the APK on this page passes Google’s check for a verified developer. That check is about who signs the app. Google did not review Keep.
 
-There are two ways in. Each one also updates an installed Keep in place and leaves its vault alone, with one exception: RC 1.0.16 does not install over RC 1.0.15 or earlier. If one of those is on the phone, start at [Coming from RC 1.0.15 or earlier](#coming-from-rc-1015-or-earlier).
+There are two ways in. Each one also updates an installed Keep in place and leaves its vault alone, with one exception: RC 1.0.16 and later do not install over RC 1.0.15 or earlier. If one of those is on the phone, start at [Coming from RC 1.0.15 or earlier](#coming-from-rc-1015-or-earlier).
 
 | Route | You need | Wait |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ An APK you built from Keep’s source is a different case. See [A Keep you built
 
 ## Coming from RC 1.0.15 or earlier
 
-RC 1.0.16 is signed with a new key. The key that signed RC 1.0.2 to RC 1.0.15 is retired: its certificate carried more personal detail than a signing certificate needs, and the new one says SandersTek and nothing else. Android refuses an update signed with a different key. From a computer, ADB reports `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. So the old Keep has to come off the phone first, and uninstalling it deletes its vault from the phone. This happens once. Releases after RC 1.0.16 update in place again.
+RC 1.0.16 and later are signed with a new key. The key that signed RC 1.0.2 to RC 1.0.15 is retired: its certificate carried more personal detail than a signing certificate needs, and the new one says SandersTek and nothing else. Android refuses an update signed with a different key. From a computer, ADB reports `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. So the old Keep has to come off the phone first, and uninstalling it deletes its vault from the phone. This happens once. From RC 1.0.16 on, each release updates in place again.
 
 1. **Keep what is on the phone.** Use one of these, or both.
    - A backup: in Keep, open **Room tools → Vault & sync → Vault** and choose **Save encrypted backup**. Save the file outside Keep, for example in Downloads, and keep the password. The file stays on the phone when Keep is uninstalled.
@@ -23,7 +23,7 @@ RC 1.0.16 is signed with a new key. The key that signed RC 1.0.2 to RC 1.0.15 is
 
    Neither one carries your providers and API keys. Have the keys at hand, or plan to use **Send providers** from a paired device.
 2. **Uninstall Keep** from the phone.
-3. **Install RC 1.0.16** by either route below.
+3. **Install RC 1.0.17** by either route below.
 4. **Bring your vault back.** With a backup: **Room tools → Vault & sync → Vault → Open backup in a separate vault**, with the file and its password. With sync: pair the phone again as a new device, as in [Set up device sync](../MIGRATION.md#set-up-device-sync). The old pairing does not come back, even from a backup.
 5. **Enter your providers** again, or choose **Send providers** beside the phone on a paired device.
 
@@ -99,7 +99,7 @@ Google’s developer verification does not apply to ADB, and there is no waiting
 5. Download the APK to the computer, open a terminal in that folder and run the command below with the file name you downloaded.
 
 ```sh
-adb install -r Keep-RC-1.0.16-Android-arm64.apk
+adb install -r Keep-RC-1.0.17-Android-arm64.apk
 ```
 
 `Success` means Keep is installed. You can turn **USB debugging** off again afterward.

@@ -67,7 +67,7 @@ So the builds on this page are the only official ones. An app called Keep in eit
 
 ## Current version
 
-**RC 1.0.16 · Build 2078.** The Android release is signed with a new key, so Keep on a phone has to be installed fresh once. RC 1.0.16 does not install over RC 1.0.15 or earlier, and uninstalling Keep deletes the vault on that phone. Save an encrypted backup first, or check that a paired device has everything. [The steps](docs/android-install.md#coming-from-rc-1015-or-earlier). Windows and Ubuntu are RC 1.0.15 with a new version number and update the usual way. The Windows installer keeps the version it just installed and the one Keep opened from before, and removes the rest. Editing an earlier message starts a new branch, the box says so before you save, and **Conversation history** marks the row that brings the earlier chat back. **Export editable Figure** can include the current conversation as a readable transcript. Leave the option off to share with RC 1.0.13. Turn it on to add a private, readable transcript. The transcript does not restore the conversation. The vault is the same as RC 1.0.12 to RC 1.0.15. Coming from an older version, the first open upgrades your vault and older versions then refuse it, so update Keep on every device you use, and save a vault backup first if you want a way back. [Downloads and installation instructions for Windows, Android and Ubuntu](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/tag/v1.0.16).
+**RC 1.0.17 · Build 2079.** Deleting something now removes it from your sync project. At the next sync the encrypted record is erased from your Firebase project, and no marker of it stays there or on a device. The project holds what exists, not a history, and a new device downloads only that. Update every paired device: RC 1.0.16 and earlier cannot sync with a vault that RC 1.0.17 has synced. The first sync after the update clears what earlier versions left, by itself, and takes a few minutes on a large vault. On Android, RC 1.0.16 and later are signed with a new key. They do not install over RC 1.0.15 or earlier, and uninstalling Keep deletes the vault on that phone. Save an encrypted backup first, or check that a paired device has everything. [The steps](docs/android-install.md#coming-from-rc-1015-or-earlier). The Windows installer keeps the version it just installed and the one Keep opened from before, and removes the rest. Editing an earlier message starts a new branch, the box says so before you save, and **Conversation history** marks the row that brings the earlier chat back. **Export editable Figure** can include the current conversation as a readable transcript. Leave the option off to share with RC 1.0.13. Turn it on to add a private, readable transcript. The transcript does not restore the conversation. The vault file is the same as RC 1.0.12 to RC 1.0.16. Coming from an older version, the first open upgrades your vault and older versions then refuse it, so update Keep on every device you use, and save a vault backup first if you want a way back. [Downloads and installation instructions for Windows, Android and Ubuntu](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/tag/v1.0.16).
 
 ### Windows
 
@@ -83,11 +83,11 @@ Keep’s Windows build carries no signature from a certificate authority Microso
 
 ### Android
 
-ARM64 means your Android phone or tablet. Download [Keep-RC-1.0.16-Android-arm64.apk](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.16/Keep-RC-1.0.16-Android-arm64.apk) on it, open the file and allow the install. Keep needs Android 7 or later. If RC 1.0.15 or earlier is on the phone, [read this first](docs/android-install.md#coming-from-rc-1015-or-earlier): this one release does not install over it.
+ARM64 means your Android phone or tablet. Download [Keep-RC-1.0.17-Android-arm64.apk](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.17/Keep-RC-1.0.17-Android-arm64.apk) on it, open the file and allow the install. Keep needs Android 7 or later. If RC 1.0.15 or earlier is on the phone, [read this first](docs/android-install.md#coming-from-rc-1015-or-earlier): RC 1.0.16 and later do not install over it.
 
-Keep’s package and signing key are registered with Google’s Android developer verification. Google checked who SandersTek is. It didn’t review Keep. The key that signs RC 1.0.16 was added to the registration on December 10, 2026. Google says a registered app installs by tap the way it always has, including on a phone that checks for a verified developer.
+Keep’s package and signing key are registered with Google’s Android developer verification. Google checked who SandersTek is. It didn’t review Keep. The key that signs RC 1.0.16 and later was added to the registration on December 10, 2026. Google says a registered app installs by tap the way it always has, including on a phone that checks for a verified developer.
 
-On a Samsung Galaxy, turn off Auto Blocker first. If the phone still refuses, ADB from a computer installs it: turn on USB debugging, connect the phone and run `adb install -r Keep-RC-1.0.16-Android-arm64.apk`. [Every step](docs/android-install.md)
+On a Samsung Galaxy, turn off Auto Blocker first. If the phone still refuses, ADB from a computer installs it: turn on USB debugging, connect the phone and run `adb install -r Keep-RC-1.0.17-Android-arm64.apk`. [Every step](docs/android-install.md)
 
 ### Desktop Linux
 
@@ -103,11 +103,11 @@ On a Samsung Galaxy, turn off Auto Blocker first. If the phone still refuses, AD
   sudo rm /etc/apt/sources.list.d/sanderstek-keep.sources /usr/share/keyrings/sanderstek-keep.gpg
   ```
 
-  Or [download the package yourself](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.16/Keep-RC-1.0.16-Ubuntu-amd64.deb), which adds no software source.
+  Or [download the package yourself](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.17/Keep-RC-1.0.17-Ubuntu-amd64.deb), which adds no software source.
 - **Fedora.** Take that same `.deb`, feed it to `alien`, and out comes an RPM. You get to see how it likes your Fedora install.
 - **Arch.** Here's the source. We considered saving you an afternoon, then remembered you masochists picked Arch on purpose.
 
-We'll help if the Ubuntu build breaks. Bring the first useful error. Fedora and Arch packaging belongs to whoever takes it on. [Install, convert or build RC 1.0.16](docs/ubuntu-wayland.md).
+We'll help if the Ubuntu build breaks. Bring the first useful error. Fedora and Arch packaging belongs to whoever takes it on. [Install, convert or build RC 1.0.17](docs/ubuntu-wayland.md).
 
 ### What you’ll see
 
@@ -173,7 +173,7 @@ Removing the app leaves your vault where it is, except on Android. Save an encry
 - **Android.** Hold the Keep icon and choose **Uninstall**. Android removes the app, its vault and its keys together.
 - **Ubuntu.** `sudo apt remove sanderstek-keep` removes the app, and the `sudo rm` line above removes the software source. Your vault stays in `~/.local/share/com.sanderstek.keep` and its key in your login keyring.
 
-A synced vault also lives, encrypted, in your Firebase project. Remove the device from **Device sync** on another device, or delete the database, to finish the job.
+A synced vault also lives, encrypted, in your Firebase project. What you delete in Keep is erased from it at the next sync. Removing Keep from a device does not touch the project: remove the device from **Device sync** on another device, or delete the database, to finish the job.
 
 ## What you can do
 
