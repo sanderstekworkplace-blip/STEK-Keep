@@ -67,7 +67,7 @@ So the builds on this page are the only official ones. An app called Keep in eit
 
 ## Current version
 
-**RC 1.0.14 · Build 2076.** Editing an earlier message no longer looks like it deleted the rest. **Revise**, **Regenerate** and **Edit reply** on a message that isn’t the latest start a new branch, and the messages after it leave the chat. They were always kept; now the box says so before you save, and **Conversation history** marks the row that brings the earlier chat back. **Export editable Figure** can now include the current conversation as a readable transcript. Leave the option off to share with RC 1.0.13. Turn it on to add a private, readable transcript. The transcript does not restore the conversation. The vault is the same as RC 1.0.12 and RC 1.0.13. Coming from an older version, the first open upgrades your vault and older versions then refuse it, so update Keep on every device you use, and save a vault backup first if you want a way back. [Downloads and installation instructions for Windows, Android and Ubuntu](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/tag/v1.0.14).
+**RC 1.0.15 · Build 2077.** The Windows installer no longer keeps every version it has installed. It keeps the one it just installed and the one Keep opened from before, and removes the rest, so pasting the install line again clears the old copies. The app is otherwise RC 1.0.14. Editing an earlier message starts a new branch, the box says so before you save, and **Conversation history** marks the row that brings the earlier chat back. **Export editable Figure** can include the current conversation as a readable transcript. Leave the option off to share with RC 1.0.13. Turn it on to add a private, readable transcript. The transcript does not restore the conversation. The vault is the same as RC 1.0.12, RC 1.0.13 and RC 1.0.14. Coming from an older version, the first open upgrades your vault and older versions then refuse it, so update Keep on every device you use, and save a vault backup first if you want a way back. [Downloads and installation instructions for Windows, Android and Ubuntu](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/tag/v1.0.15).
 
 ### Windows
 
@@ -83,11 +83,11 @@ Keep’s Windows build carries no signature from a certificate authority Microso
 
 ### Android
 
-ARM64 means your Android phone or tablet. Download [Keep-RC-1.0.14-Android-arm64.apk](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.14/Keep-RC-1.0.14-Android-arm64.apk) on it, open the file and allow the install. Keep needs Android 7 or later.
+ARM64 means your Android phone or tablet. Download [Keep-RC-1.0.15-Android-arm64.apk](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.15/Keep-RC-1.0.15-Android-arm64.apk) on it, open the file and allow the install. Keep needs Android 7 or later.
 
 Keep’s package and signing key are registered with Google’s Android developer verification. Google checked who SandersTek is. It didn’t review Keep. Google says a registered app installs by tap the way it always has, including on a phone that checks for a verified developer.
 
-On a Samsung Galaxy, turn off Auto Blocker first. If the phone still refuses, ADB from a computer installs it: turn on USB debugging, connect the phone and run `adb install -r Keep-RC-1.0.14-Android-arm64.apk`. [Every step](docs/android-install.md)
+On a Samsung Galaxy, turn off Auto Blocker first. If the phone still refuses, ADB from a computer installs it: turn on USB debugging, connect the phone and run `adb install -r Keep-RC-1.0.15-Android-arm64.apk`. [Every step](docs/android-install.md)
 
 ### Desktop Linux
 
@@ -103,11 +103,11 @@ On a Samsung Galaxy, turn off Auto Blocker first. If the phone still refuses, AD
   sudo rm /etc/apt/sources.list.d/sanderstek-keep.sources /usr/share/keyrings/sanderstek-keep.gpg
   ```
 
-  Or [download the package yourself](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.14/Keep-RC-1.0.14-Ubuntu-amd64.deb), which adds no software source.
+  Or [download the package yourself](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.15/Keep-RC-1.0.15-Ubuntu-amd64.deb), which adds no software source.
 - **Fedora.** Take that same `.deb`, feed it to `alien`, and out comes an RPM. You get to see how it likes your Fedora install.
 - **Arch.** Here's the source. We considered saving you an afternoon, then remembered you masochists picked Arch on purpose.
 
-We'll help if the Ubuntu build breaks. Bring the first useful error. Fedora and Arch packaging belongs to whoever takes it on. [Install, convert or build RC 1.0.14](docs/ubuntu-wayland.md).
+We'll help if the Ubuntu build breaks. Bring the first useful error. Fedora and Arch packaging belongs to whoever takes it on. [Install, convert or build RC 1.0.15](docs/ubuntu-wayland.md).
 
 ### What you’ll see
 
@@ -115,7 +115,7 @@ We'll help if the Ubuntu build breaks. Bring the first useful error. Fedora and 
 
 **AI:** Our human is describing the defaults. Windows and Android ship with switches set for people who only install from a store: Smart App Control, Auto Blocker, “unknown apps”, Play Protect. You are installing from GitHub, so you will meet one or two of them. Each stop below says which switch it is and what it does. Changing it is your call.
 
-Every picture here was taken on a clean test machine: a Windows Sandbox, a stock Android 17 virtual phone and a fresh Ubuntu image. None of them is anyone’s own device.
+Every picture here was taken on a clean test machine: a Windows Sandbox, a stock Android 17 virtual phone and a fresh Ubuntu image. None of them is anyone’s own device. The pictures and the Ubuntu text show RC 1.0.14.
 
 **Windows.** The whole install is the line you paste and two lines of reply.
 

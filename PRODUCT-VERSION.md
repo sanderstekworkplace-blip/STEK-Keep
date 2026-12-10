@@ -1,6 +1,14 @@
-# Keep — RC 1.0.14
+# Keep — RC 1.0.15
 
 ## Changes
+
+- **The Windows installer keeps two versions, not every one.** Each run of the install line used to leave the version before it in the install folder, about 60 MB a time, and nothing ever removed one. It now keeps the version it installed and the one Keep opened from before it, and removes the rest. A version that is still open is left alone and goes at the next install. Your vault is not in that folder and is not touched.
+
+The app is RC 1.0.14 with a new version number. Nothing in the vault changes. RC 1.0.12, RC 1.0.13 and RC 1.0.14 open the same vault.
+
+**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
+
+## RC 1.0.14
 
 - **Editing an earlier message says what happens to the rest.** Revise, Regenerate and Edit reply on a message that is not the latest start a new branch from that message, and the messages after it leave the chat. They were never deleted, but nothing said so. The box now says before you save how many later messages will leave the chat and that they stay in Conversation history. On the latest message the box is as before.
 
@@ -9,8 +17,6 @@
 - **Export editable Figure can include the conversation as a readable transcript.** Each export now asks. Leave the option off to share with RC 1.0.13. Turn it on to add a private, readable transcript. The transcript does not restore the conversation. It is the text file `Conversation transcript.txt` in the ZIP, with what you and the Figure wrote in the chat that is open, and anyone who has the ZIP can read it. Other branches, attachments, reply directions, exchanges left out of future replies, memories and the diary are not in it. Import Figure never reads it. RC 1.0.13 and earlier will not import a ZIP that holds it until the file is deleted from the ZIP. The option is off every time the box opens.
 
 Nothing in the vault changes. RC 1.0.13 opens the same vault.
-
-**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
 
 ## RC 1.0.13
 
