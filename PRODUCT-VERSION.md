@@ -2,17 +2,25 @@
 
 ## Changes
 
-- **NanoGPT, with the serving hosts pinned.** Before this version Keep sent NanoGPT one model through one host and refused the rest. Now each NanoGPT request names the hosts Keep has reviewed for that model and goes to no other: hosts NanoGPT lists as zero retention, with zero retention required on the request and no move to another host when they fail. 253 models have a reviewed host. Import the [NanoGPT provider file](docs/nanogpt.keep-provider.json) in **Settings → Models & providers → Providers** and enter your key.
+- **A provider file can describe a router.** A router is a service that passes your request on to other companies' servers. A version 3 provider file can list, for each model, the serving hosts a request may name. Keep then names those hosts on every request and sends to no other, with no move to another host and zero retention required. A new router, a new model or a new host is a file to import, not a new Keep. **Settings → Models & providers → Providers → Export Provider Template** gives the version 3 template.
 
-- **Permissive hosts only works on NanoGPT.** It is the same switch as on OpenRouter: choose the serving hosts you trust, and Keep sends only to those hosts and lists only the models they serve. A company's regional and fast tiers come with the company.
+- **NanoGPT works this way.** Before this version Keep sent NanoGPT one model through one host and refused the rest. The [NanoGPT provider file](docs/nanogpt.keep-provider.json) lists 253 models, each on the hosts NanoGPT lists as zero retention for it. Import it and enter your key. A NanoGPT connection saved from an older file is refused when you send and tells you to import this one. Importing it over the old connection keeps your key.
+
+- **OpenRouter works this way too.** Its host list was built into Keep. It is now in the [OpenRouter provider file](docs/openrouter.keep-provider.json): the same 95 models on the same hosts. An OpenRouter connection saved before this version is refused when you send and tells you to import this file. Importing it over the old connection keeps your key.
+
+- **Permissive hosts only works on every router.** It is the switch OpenRouter already had: choose the serving hosts you trust, and Keep sends only to those hosts and lists only the models they serve. A company's regional and fast tiers come with the company.
+
+- **A file can mark the permissive hosts.** Whoever fills in a router's file can mark the hosts they found to write adult fiction without refusing, and says on what evidence in the notes. Keep lists those hosts first and selects them when you first turn the switch on. They are a starting point. Try them and keep the ones that write for you.
 
 - **NanoGPT bills these requests pay-as-you-go.** A request that names its hosts bypasses a NanoGPT subscription and costs that host's price plus NanoGPT's markup. If your NanoGPT account has **Enable paid models on API** off, NanoGPT refuses the request and charges nothing. NanoGPT does not say which of the named hosts answered.
 
-- **GLM 5.3 on NanoGPT no longer goes to DeepInfra.** NanoGPT does not list that DeepInfra endpoint as zero retention. The model is sent to its other reviewed hosts.
+- **GLM 5.3 on NanoGPT no longer goes to DeepInfra.** NanoGPT does not list that DeepInfra endpoint as zero retention. The model is sent to its other listed hosts.
 
-- **OpenRouter and NanoGPT list only the models Keep can send.** Before, a model with no reviewed host was listed and then refused when you sent.
+- **A router lists only the models Keep can send.** Before, OpenRouter listed a model with no reviewed host and refused it when you sent.
 
-- **Provider files.** In a version 2 file the model list address may end with one switch such as `?detailed=true`, for a service that publishes context and image input only that way.
+- **What a file cannot do.** Keep refuses a router file that does not turn fallback off and require zero retention, and one that lists CoreWeave, Featherless, Parasail, AionLabs, Z.ai or a flex tier. A model the file does not list is refused before anything is sent. Keep holds no host list of its own. The file's list is the whole of where that connection can send, so import a router file only from a source you trust with where your text goes.
+
+- **Provider files.** Version 1 and 2 files import as before. From version 2 the model list address may end with one switch such as `?detailed=true`, for a service that publishes context and image input only that way. A file may be up to 256 KiB. `routerHosts` in an older file no longer does anything.
 
 Nothing in the vault or in sync changes. RC 1.0.17, RC 1.0.18 and RC 1.0.19 sync with each other.
 

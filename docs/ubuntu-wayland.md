@@ -51,7 +51,7 @@ flutter --version
 
 ## Build and launch
 
-The `v1.0.19` tag contains the RC 1.0.19 app, build 2081, and the recipe for this Debian package. The same tag identifies the signed Windows and Android downloads.
+The `v1.0.19` tag contains the RC 1.0.19 app, build 2082, and the recipe for this Debian package. The same tag identifies the signed Windows and Android downloads.
 
 ```sh
 git clone --depth 1 --branch v1.0.19 https://github.com/sanderstekworkplace-blip/STEK-Keep.git

@@ -93,8 +93,8 @@ class _ProvidersState extends State<ProvidersDialog>
       ],
     );
     if (file == null) return;
-    if (await file.length() > 65536) {
-      throw const FormatException('Choose a provider JSON file under 64 KiB.');
+    if (await file.length() > 262144) {
+      throw const FormatException('Choose a provider JSON file under 256 KiB.');
     }
     await edit(ProviderConfig.parse(await file.readAsString()));
   }
@@ -464,9 +464,15 @@ class _ProviderEditorState extends State<_ProviderEditor>
             switchRow(
               'Permissive hosts only',
               permissive,
-              (v) => setState(() => permissive = v),
-              detail:
-                  'Send requests only to the hosts you choose and list only the models they serve.',
+              // The file's marks are where the owner starts. They are chosen
+              // once, when the limit is first turned on with nothing picked.
+              (v) => setState(() {
+                permissive = v;
+                if (v && hosts.isEmpty) hosts.addAll(p.marked);
+              }),
+              detail: p.marked.isEmpty
+                  ? 'Send requests only to the hosts you choose and list only the models they serve.'
+                  : 'Send requests only to the hosts you choose and list only the models they serve. This file marks ${p.marked.length} hosts as permissive. They are listed first and chosen to start with: try them and keep the ones that write for you.',
             ),
           ),
           if (permissive)
@@ -474,7 +480,10 @@ class _ProviderEditorState extends State<_ProviderEditor>
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final host in p.companies)
+                for (final host in [
+                  ...p.marked,
+                  ...p.companies.where((c) => !p.marked.contains(c)),
+                ])
                   identifiedControl(
                     'keep.provider.host.$host',
                     FilterChip(

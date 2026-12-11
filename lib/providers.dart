@@ -1,6 +1,4 @@
 import 'attachments.dart';
-import 'router_offers.dart';
-import 'nanogpt_offers.dart';
 import 'native_formats.dart';
 import 'blackflag.dart';
 import 'dart:async';
@@ -82,32 +80,79 @@ class ProviderConfig {
   }
 
   // A router chooses the serving company unless the request names it, so
-  // Keep names it on every request. These are the destinations reviewed for
-  // each model on this router. A direct provider has none.
-  Map<String, List<String>>? get reviewedOffers => openRouter
-      ? reviewedRouterOffers
-      : nanoGpt
-      ? reviewedNanoGptOffers
-      : null;
+  // Keep names it on every request. These are the serving hosts each model
+  // may use on this router. They come from the provider file's router
+  // description and from nowhere else: Keep holds no table of its own, so a
+  // new router, model or host is a file and not a new Keep. A direct
+  // provider has no description. The constructor checks the description
+  // before anything reads these.
+  late final Map<String, List<String>>? reviewedOffers =
+      switch (json['router']) {
+        {'hosts': final Map hosts} => {
+          for (final entry in hosts.entries)
+            entry.key as String: [...(entry.value as List).cast<String>()],
+        },
+        _ => null,
+      };
   bool get router => reviewedOffers != null;
-  // The serving tags a router model may use: this configuration's own
-  // narrowing if it has one, otherwise the reviewed offers.
-  List? routedHosts(String model) =>
-      json['routerHosts']?[model] as List? ?? reviewedOffers?[model];
 
-  /// The serving company behind one of this router's tags. The owner's
-  /// permissive hosts are companies, so every tag of a chosen company counts.
-  String company(String tag) =>
-      nanoGpt ? nanoGptCompany(tag) : routerCompany(tag);
+  /// The pin fields this router documents, of [routerFields]. Keep sends
+  /// `provider.only` to every router and adds these, each with the one value
+  /// that narrows: no fallback, required parameters, zero retention, no data
+  /// collection, the standard tier, a session bound on this device.
+  late final List<String> pinFields = switch (json['router']) {
+    {'fields': final List fields} => fields.cast<String>(),
+    _ => const [],
+  };
+  static const routerFields =
+      'allow_fallbacks require_parameters zdr data_collection service_tier session_id';
+  late final List<String> _tiers = [
+    ...?(json['router']?['tiers'] as List?)?.cast<String>(),
+  ];
 
-  /// The companies behind this router's reviewed tags. An owner who limits
-  /// the router to permissive hosts chooses among these. A company with no
-  /// reviewed offer is not listed, so that choice can narrow the offers and
-  /// never widen them.
+  /// The serving tags a router model may use.
+  List<String>? routedHosts(String model) => reviewedOffers?[model];
+
+  /// The serving company behind one of this router's tags, before any
+  /// precision after a slash and any region or speed tier the file names
+  /// (wafer and wafer-us are one company). The owner's permissive hosts are
+  /// companies, so every tag of a chosen company counts.
+  String company(String tag) {
+    final name = tag.split('/').first.toLowerCase();
+    final cut = name.lastIndexOf('-');
+    return cut > 0 && _tiers.contains(name.substring(cut + 1))
+        ? name.substring(0, cut)
+        : name;
+  }
+
+  // Serving companies Keep sends to on no router, whatever a file lists:
+  // each was read and left out (CoreWeave refuses what other hosts write;
+  // Featherless and Parasail are retired; AionLabs and Z.ai are not zero
+  // retention). A flex tier is not a standard offer.
+  static const _refused = {
+    'coreweave',
+    'featherless',
+    'parasail',
+    'aionlabs',
+    'zai',
+  };
+
+  /// The companies behind this router's tags. An owner who limits the router
+  /// to permissive hosts chooses among these. A company the file does not
+  /// list is not offered, so that choice can narrow the hosts and never widen
+  /// them.
   late final List<String> companies = {
     for (final hosts in (reviewedOffers ?? const {}).values)
       for (final host in hosts) company(host),
   }.toList()..sort();
+
+  /// The companies the file's author marks as permissive: a researched
+  /// starting point, shown first and chosen when the owner first turns the
+  /// limit on. Keep does not test it, and the owner's own choice is what
+  /// requests follow.
+  late final List<String> marked = [
+    ...?(json['router']?['permissive'] as List?)?.cast<String>(),
+  ]..sort();
   late final protocol =
       ProviderProtocol.values
           .where((p) => p.wireName == json['protocol'])
@@ -155,15 +200,16 @@ class ProviderConfig {
     final j = json;
     _keys(
       j,
-      'version id name researched sources endpoint protocol auth parameters stream discovery status reasoning plans billing cache notes routerHosts',
+      'version id name researched sources endpoint protocol auth parameters stream discovery status reasoning plans billing cache notes routerHosts router',
     );
     // Version 2 adds two catalog forms: a mapping may name a nested property
     // by a dotted path, and vision or thinking may be "this list holds this
     // exact word". A version 1 file keeps its single-identifier rule.
-    final v2 = j['version'] == 2;
-    if (j['version'] is! int || (j['version'] != 1 && !v2)) {
-      _invalid('Expected Keep provider version 1 or 2.');
+    // Version 3 adds the router description.
+    if (!const [1, 2, 3].contains(j['version'])) {
+      _invalid('Expected Keep provider version 1, 2 or 3.');
     }
+    final v2 = j['version'] != 1;
     if (!isProviderRef("provider:${_text(j['id'], 'provider ID')}")) {
       _invalid('Invalid provider ID.');
     }
@@ -309,21 +355,13 @@ class ProviderConfig {
     if (gemini && !endpoint.path.endsWith('/models')) {
       _invalid('Use the Gemini model collection URL ending in /models.');
     }
-    if (router && j['protocol'] != 'chat-completions') {
-      _invalid(
-        'Reviewed ${openRouter ? 'OpenRouter' : 'NanoGPT'} offers use Chat Completions.',
-      );
-    }
-    if (j.containsKey('routerHosts')) {
-      final entries = j['routerHosts'];
-      if (!router || entries is! Map || entries.length > 500) {
-        _invalid(
-          'Host restrictions require an OpenRouter or NanoGPT endpoint.',
-        );
+    void checkHosts(Object? entries, int models, int perModel) {
+      if (entries is! Map || entries.isEmpty || entries.length > models) {
+        _invalid('List the serving hosts for each routed model.');
       }
       for (final entry in entries.entries) {
         _text(entry.key, 'routed model ID');
-        final hosts = _list(entry.value, 'allowed hosts', 32);
+        final hosts = _list(entry.value, 'allowed hosts', perModel);
         if (hosts.isEmpty ||
             hosts.any(
               (h) =>
@@ -334,11 +372,71 @@ class ProviderConfig {
         }
       }
     }
+
+    // A version 3 file may describe its service as a router: the pin fields
+    // the service documents, the tier words it appends to a company's name,
+    // and the hosts each model may use. That list is the whole of where this
+    // connection can send, and it is checked here, before anything reads it.
+    if (j.containsKey('router')) {
+      final r = j['router'];
+      if (j['version'] != 3 || r is! Map) {
+        _invalid('A router description needs provider version 3.');
+      }
+      _keys(r, 'fields tiers hosts permissive');
+      if (j.containsKey('routerHosts')) {
+        _invalid(
+          'A router description lists its own hosts. Remove routerHosts.',
+        );
+      }
+      final fields = _list(r['fields'], 'router fields', 6);
+      for (final f in fields) {
+        _choice(f, routerFields, 'router field');
+      }
+      if (fields.toSet().length != fields.length ||
+          !fields.contains('allow_fallbacks') ||
+          !(fields.contains('zdr') || fields.contains('data_collection'))) {
+        _invalid(
+          'A router must document allow_fallbacks and a zero-retention field (zdr or data_collection).',
+        );
+      }
+      for (final t in _list(r['tiers'] ?? const [], 'router tiers', 16)) {
+        if (t is! String || !RegExp(r'^[a-z0-9]{1,16}$').hasMatch(t)) {
+          _invalid('Invalid router tier.');
+        }
+      }
+      checkHosts(r['hosts'], 4000, 64);
+      for (final hosts in (r['hosts'] as Map).values) {
+        for (final String tag in hosts) {
+          final name = company(tag);
+          if (_refused.contains(name.replaceAll(RegExp('[^a-z0-9]'), ''))) {
+            _invalid('Keep does not send to $name. Remove it from the hosts.');
+          }
+          if (RegExp(r'(^|[-/:._])flex$').hasMatch(tag.toLowerCase())) {
+            _invalid('A flex tier is not a standard offer. Remove $tag.');
+          }
+        }
+      }
+      // The marks choose nothing by themselves: they name companies already
+      // in the hosts, for the owner to start from.
+      final marks = _list(r['permissive'] ?? const [], 'permissive hosts', 256);
+      if (marks.toSet().length != marks.length ||
+          marks.any((m) => !companies.contains(m))) {
+        _invalid(
+          'Mark as permissive only companies the hosts list, once each.',
+        );
+      }
+    }
+    if (router && j['protocol'] != 'chat-completions') {
+      _invalid('Serving hosts are named on Chat Completions requests only.');
+    }
+    // routerHosts narrowed a host table Keep used to carry for OpenRouter.
+    // A saved version 1 or 2 connection may still hold it. It has no effect.
+    if (j.containsKey('routerHosts')) checkHosts(j['routerHosts'], 500, 32);
     if (j.containsKey('notes')) _text(j['notes'], 'notes', 4096);
   }
   static ProviderConfig parse(String text) {
-    if (utf8.encode(text).length > 65536) {
-      _invalid('Provider files must fit in 64 KiB.');
+    if (utf8.encode(text).length > 262144) {
+      _invalid('Provider files must fit in 256 KiB.');
     }
     final j = jsonDecode(text);
     if (j is! Map<String, dynamic>) {
@@ -397,18 +495,22 @@ Map<String, Object?> modelEnvelope(
     );
   }
   final offers = config.reviewedOffers;
+  // OpenRouter and NanoGPT are routers, and a connection saved from a file
+  // without a router description names no host. Refuse it here and say what
+  // to import. Keep recognises these two by address only for this refusal.
+  if (offers == null && (config.openRouter || config.nanoGpt)) {
+    throw StateError(
+      '${config.name} picks the serving host unless the request names it. Import the current ${config.name} provider file, which lists the hosts for each model.',
+    );
+  }
   if (offers != null) {
-    final reviewed = offers[model];
-    final hosts = config.routedHosts(model);
-    if (reviewed == null ||
-        hosts == null ||
+    final fields = config.pinFields;
+    final hosts = offers[model];
+    if (hosts == null ||
         hosts.isEmpty ||
-        hosts.any((h) => !reviewed.contains(h)) ||
-        (config.openRouter && session == null)) {
+        (fields.contains('session_id') && session == null)) {
       throw StateError(
-        config.openRouter
-            ? 'This model has no matching reviewed standard-tier OpenRouter offer. Check the model and exact serving tags.'
-            : 'This NanoGPT model has no reviewed zero-retention host. Choose a model from the list, or check the model ID and its hosts.',
+        '${config.name} has no reviewed serving host for this model. Choose a model from the list, or check the model ID and its hosts.',
       );
     }
     // The owner's permissive hosts narrow the reviewed tags. They are never a
@@ -425,23 +527,22 @@ Map<String, Object?> modelEnvelope(
         'None of your permissive hosts serves this model under a reviewed offer. Choose another model, or change the hosts in Providers.',
       );
     }
-    // Both routers take the same pin: these hosts and no other, no move to
-    // another host when they fail, zero retention. NanoGPT refuses
-    // data_collection and has no service tier or session field, and it does
-    // not say which of the named hosts answered.
+    // Every router takes the same pin: these hosts and no other, no move to
+    // another host when they fail, zero retention. A router is sent only the
+    // fields it documents, because some refuse one they do not know (NanoGPT
+    // answers 400 to data_collection). A description is refused without
+    // allow_fallbacks and a zero-retention field, so those always go out.
     options = {
       ...options,
       'provider': {
         'only': allowed,
-        'allow_fallbacks': false,
-        'require_parameters': true,
-        'zdr': true,
-        if (config.openRouter) 'data_collection': 'deny',
+        if (fields.contains('allow_fallbacks')) 'allow_fallbacks': false,
+        if (fields.contains('require_parameters')) 'require_parameters': true,
+        if (fields.contains('zdr')) 'zdr': true,
+        if (fields.contains('data_collection')) 'data_collection': 'deny',
       },
-      if (config.openRouter) ...{
-        'service_tier': 'default',
-        'session_id': session,
-      },
+      if (fields.contains('service_tier')) 'service_tier': 'default',
+      if (fields.contains('session_id')) 'session_id': session,
     };
   } else if (config.endpoint.origin == 'https://api.openai.com') {
     options = {...options, 'store': false};
@@ -510,8 +611,7 @@ class ProviderAccount {
     final tags = config.routedHosts(model);
     final only = permissiveHosts;
     return tags != null &&
-        (only == null ||
-            tags.any((h) => h is String && only.contains(config.company(h))));
+        (only == null || tags.any((h) => only.contains(config.company(h))));
   }
 
   /// The provider's name with the owner's permissive note.

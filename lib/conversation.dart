@@ -1234,7 +1234,9 @@ class Conversation extends ChangeNotifier {
         messages,
         image,
         sourceBoundary: sourceBoundary,
-        session: isRouterHost(uri) ? await vault.routerSession(f.id) : null,
+        session: config.pinFields.contains('session_id')
+            ? await vault.routerSession(f.id)
+            : null,
         permissiveHosts: connection.permissiveHosts,
       ),
     );
