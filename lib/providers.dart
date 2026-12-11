@@ -1,5 +1,6 @@
 import 'attachments.dart';
 import 'router_offers.dart';
+import 'nanogpt_offers.dart';
 import 'native_formats.dart';
 import 'blackflag.dart';
 import 'dart:async';
@@ -72,11 +73,41 @@ class ProviderConfig {
   String get name => json['name'];
   Uri get endpoint => Uri.parse(json['endpoint']);
   bool get needsCredential => json['auth'] != 'none';
-  bool get router => isRouterHost(endpoint);
+  bool get openRouter => isRouterHost(endpoint);
+  bool get nanoGpt {
+    final host = endpoint.host.toLowerCase().replaceFirst(RegExp(r'\.$'), '');
+    return endpoint.scheme == 'https' &&
+        endpoint.port == 443 &&
+        (host == 'nano-gpt.com' || host.endsWith('.nano-gpt.com'));
+  }
+
+  // A router chooses the serving company unless the request names it, so
+  // Keep names it on every request. These are the destinations reviewed for
+  // each model on this router. A direct provider has none.
+  Map<String, List<String>>? get reviewedOffers => openRouter
+      ? reviewedRouterOffers
+      : nanoGpt
+      ? reviewedNanoGptOffers
+      : null;
+  bool get router => reviewedOffers != null;
   // The serving tags a router model may use: this configuration's own
   // narrowing if it has one, otherwise the reviewed offers.
   List? routedHosts(String model) =>
-      json['routerHosts']?[model] as List? ?? reviewedRouterOffers[model];
+      json['routerHosts']?[model] as List? ?? reviewedOffers?[model];
+
+  /// The serving company behind one of this router's tags. The owner's
+  /// permissive hosts are companies, so every tag of a chosen company counts.
+  String company(String tag) =>
+      nanoGpt ? nanoGptCompany(tag) : routerCompany(tag);
+
+  /// The companies behind this router's reviewed tags. An owner who limits
+  /// the router to permissive hosts chooses among these. A company with no
+  /// reviewed offer is not listed, so that choice can narrow the offers and
+  /// never widen them.
+  late final List<String> companies = {
+    for (final hosts in (reviewedOffers ?? const {}).values)
+      for (final host in hosts) company(host),
+  }.toList()..sort();
   late final protocol =
       ProviderProtocol.values
           .where((p) => p.wireName == json['protocol'])
@@ -181,7 +212,16 @@ class ProviderConfig {
         'path auth rows id context vision thinking available group category hourlyTokens firstTokenMs totalMs',
       );
       final path = _text(m['path'], 'catalog path', 2048);
-      if (!RegExp(r'^/[A-Za-z0-9_./~-]+$').hasMatch(path) ||
+      // Some providers publish context and capabilities only when the list
+      // is asked for with a documented switch (NanoGPT: ?detailed=true). A
+      // version 2 path may end with one such literal name=value. It stays on
+      // the credential origin and can carry nothing but those two words.
+      const word = r'[A-Za-z0-9_-]{1,40}';
+      if (!RegExp(
+            v2
+                ? '^/[A-Za-z0-9_./~-]+(\\?$word=$word)?\$'
+                : r'^/[A-Za-z0-9_./~-]+$',
+          ).hasMatch(path) ||
           path.startsWith('//') ||
           path.split('/').any((p) => p == '.' || p == '..') ||
           endpoint.resolve(path).origin != endpoint.origin) {
@@ -269,13 +309,17 @@ class ProviderConfig {
     if (gemini && !endpoint.path.endsWith('/models')) {
       _invalid('Use the Gemini model collection URL ending in /models.');
     }
-    if (isRouterHost(endpoint) && j['protocol'] != 'chat-completions') {
-      _invalid('Reviewed OpenRouter offers use Chat Completions.');
+    if (router && j['protocol'] != 'chat-completions') {
+      _invalid(
+        'Reviewed ${openRouter ? 'OpenRouter' : 'NanoGPT'} offers use Chat Completions.',
+      );
     }
     if (j.containsKey('routerHosts')) {
       final entries = j['routerHosts'];
-      if (!isRouterHost(endpoint) || entries is! Map || entries.length > 500) {
-        _invalid('Host restrictions require an OpenRouter endpoint.');
+      if (!router || entries is! Map || entries.length > 500) {
+        _invalid(
+          'Host restrictions require an OpenRouter or NanoGPT endpoint.',
+        );
       }
       for (final entry in entries.entries) {
         _text(entry.key, 'routed model ID');
@@ -352,16 +396,19 @@ Map<String, Object?> modelEnvelope(
       'This direct provider was retired in Keep. Choose another serving destination.',
     );
   }
-  if (isRouterHost(config.endpoint)) {
-    final reviewed = reviewedRouterOffers[model];
+  final offers = config.reviewedOffers;
+  if (offers != null) {
+    final reviewed = offers[model];
     final hosts = config.routedHosts(model);
     if (reviewed == null ||
         hosts == null ||
         hosts.isEmpty ||
         hosts.any((h) => !reviewed.contains(h)) ||
-        session == null) {
+        (config.openRouter && session == null)) {
       throw StateError(
-        'This model has no matching reviewed standard-tier OpenRouter offer. Check the model and exact serving tags.',
+        config.openRouter
+            ? 'This model has no matching reviewed standard-tier OpenRouter offer. Check the model and exact serving tags.'
+            : 'This NanoGPT model has no reviewed zero-retention host. Choose a model from the list, or check the model ID and its hosts.',
       );
     }
     // The owner's permissive hosts narrow the reviewed tags. They are never a
@@ -371,13 +418,17 @@ Map<String, Object?> modelEnvelope(
         ? hosts
         : [
             for (final h in hosts)
-              if (permissiveHosts.contains(routerCompany(h))) h,
+              if (permissiveHosts.contains(config.company(h))) h,
           ];
     if (allowed.isEmpty) {
       throw StateError(
         'None of your permissive hosts serves this model under a reviewed offer. Choose another model, or change the hosts in Providers.',
       );
     }
+    // Both routers take the same pin: these hosts and no other, no move to
+    // another host when they fail, zero retention. NanoGPT refuses
+    // data_collection and has no service tier or session field, and it does
+    // not say which of the named hosts answered.
     options = {
       ...options,
       'provider': {
@@ -385,21 +436,11 @@ Map<String, Object?> modelEnvelope(
         'allow_fallbacks': false,
         'require_parameters': true,
         'zdr': true,
-        'data_collection': 'deny',
+        if (config.openRouter) 'data_collection': 'deny',
       },
-      'service_tier': 'default',
-      'session_id': session,
-    };
-  } else if (host == 'nano-gpt.com' || host.endsWith('.nano-gpt.com')) {
-    // NanoGPT is also a router, but does not speak OpenRouter's ZDR or
-    // session protocol. This exact offer is the original reviewed pin.
-    if (model != 'z-ai/glm-5.3') {
-      throw StateError('This NanoGPT model has no reviewed serving host.');
-    }
-    options = {
-      ...options,
-      'provider': {
-        'only': ['deepinfra'],
+      if (config.openRouter) ...{
+        'service_tier': 'default',
+        'session_id': session,
       },
     };
   } else if (config.endpoint.origin == 'https://api.openai.com') {
@@ -461,14 +502,16 @@ class ProviderAccount {
   List<String>? get permissiveHosts =>
       permissive && config.router ? hosts : null;
 
-  /// Whether [model] can be sent with the owner's permissive hosts. Always
-  /// true for an account without that limit.
+  /// Whether this account can send [model]: always on a direct provider, and
+  /// on a router when the model has a reviewed host, which must be one of the
+  /// owner's permissive hosts when the account is limited to them.
   bool offers(String model) {
-    final only = permissiveHosts;
-    if (only == null) return true;
+    if (!config.router) return true;
     final tags = config.routedHosts(model);
+    final only = permissiveHosts;
     return tags != null &&
-        tags.any((h) => h is String && only.contains(routerCompany(h)));
+        (only == null ||
+            tags.any((h) => h is String && only.contains(config.company(h))));
   }
 
   /// The provider's name with the owner's permissive note.

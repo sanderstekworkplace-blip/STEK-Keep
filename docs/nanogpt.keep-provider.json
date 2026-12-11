@@ -1,0 +1,40 @@
+{
+  "version": 2,
+  "id": "nanogpt",
+  "name": "NanoGPT",
+  "researched": "2026-12-11",
+  "sources": [
+    "https://docs.nano-gpt.com/api-reference/endpoint/chat-completion",
+    "https://docs.nano-gpt.com/api-reference/endpoint/models",
+    "https://docs.nano-gpt.com/api-reference/miscellaneous/provider-selection",
+    "https://docs.nano-gpt.com/migrate-from-openrouter",
+    "https://docs.nano-gpt.com/api-reference/miscellaneous/streaming-protocol",
+    "https://docs.nano-gpt.com/api-reference/miscellaneous/extended-thinking",
+    "https://docs.nano-gpt.com/api-reference/miscellaneous/prompt-caching",
+    "https://docs.nano-gpt.com/api-reference/miscellaneous/rate-limits",
+    "https://api.nano-gpt.com/api/v1/models"
+  ],
+  "endpoint": "https://api.nano-gpt.com/api/v1/chat/completions",
+  "protocol": "chat-completions",
+  "auth": "bearer",
+  "parameters": ["temperature", "max_tokens"],
+  "stream": "sse-usage",
+  "discovery": {
+    "path": "/api/v1/models?detailed=true",
+    "auth": "none",
+    "rows": "data",
+    "id": "id",
+    "context": "context_length",
+    "vision": "capabilities.vision",
+    "thinking": "capabilities.reasoning",
+    "available": "available",
+    "category": "category"
+  },
+  "reasoning": {
+    "field": "reasoning_effort",
+    "values": ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+  },
+  "billing": "metered",
+  "cache": "automatic",
+  "notes": "Keep names the serving hosts on every NanoGPT request: provider.only with its reviewed zero-retention hosts for the model, allow_fallbacks false and zdr true. NanoGPT documents that a request which names a provider is always billed pay-as-you-go at that provider's price plus a selection markup (normally 5%) and bypasses a subscription. The account therefore needs balance, and a subscription account needs Enable paid models on API turned on; with it off the request is refused and nothing is charged. NanoGPT does not reveal which of the named hosts answered, in the response or in the billing lookup. provider.require_parameters is checked only on routes that can check parameters. provider.data_collection is refused by NanoGPT and Keep does not send it. Only a model whose host a request can choose, with at least one host NanoGPT classes as zero retention, is in Keep's table; the catalog lists more models than Keep will send. Context, image input and reasoning come from the detailed model list (context_length, capabilities.vision, capabilities.reasoning), which NanoGPT publishes per model and not per serving host. The model list is read without the key, because a key can narrow it to subscription models. The effort values are API-wide: not every model supports every level and some routes map a level to the nearest one. Prompt caching is automatic on hosts that support it; NanoGPT's cache-affinity routing does not apply to a request that names its hosts. No concurrency or combined context limit is documented for pay-as-you-go."
+}

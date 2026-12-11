@@ -159,10 +159,10 @@ const reviewedRouterOffers = <String, List<String>>{
 /// The serving company in a tag, before any precision or region suffix.
 String routerCompany(String tag) => tag.split('/').first.toLowerCase();
 
-/// The companies behind the reviewed tags. An owner who limits a router to
-/// permissive hosts chooses among these. A company with no reviewed offer is
-/// not listed, so that choice can narrow the offers and never widen them.
-final reviewedRouterCompanies = {
-  for (final hosts in reviewedRouterOffers.values)
-    for (final host in hosts) routerCompany(host),
-}.toList()..sort();
+/// The serving company in a NanoGPT host ID. NanoGPT lists a company's
+/// region or speed tier as a host of its own: wafer and wafer-us are one
+/// company. tools/Update-NanoGptOffers.ps1 refuses a hyphenated host that
+/// does not end in one of these words, so a new form is read before it is
+/// grouped.
+String nanoGptCompany(String host) =>
+    host.replaceFirst(RegExp(r'-(asap|eu|fast|standard|us)$'), '');

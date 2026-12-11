@@ -1,6 +1,24 @@
-# Keep — RC 1.0.18
+# Keep — RC 1.0.19
 
 ## Changes
+
+- **NanoGPT, with the serving hosts pinned.** Before this version Keep sent NanoGPT one model through one host and refused the rest. Now each NanoGPT request names the hosts Keep has reviewed for that model and goes to no other: hosts NanoGPT lists as zero retention, with zero retention required on the request and no move to another host when they fail. 253 models have a reviewed host. Import the [NanoGPT provider file](docs/nanogpt.keep-provider.json) in **Settings → Models & providers → Providers** and enter your key.
+
+- **Permissive hosts only works on NanoGPT.** It is the same switch as on OpenRouter: choose the serving hosts you trust, and Keep sends only to those hosts and lists only the models they serve. A company's regional and fast tiers come with the company.
+
+- **NanoGPT bills these requests pay-as-you-go.** A request that names its hosts bypasses a NanoGPT subscription and costs that host's price plus NanoGPT's markup. If your NanoGPT account has **Enable paid models on API** off, NanoGPT refuses the request and charges nothing. NanoGPT does not say which of the named hosts answered.
+
+- **GLM 5.3 on NanoGPT no longer goes to DeepInfra.** NanoGPT does not list that DeepInfra endpoint as zero retention. The model is sent to its other reviewed hosts.
+
+- **OpenRouter and NanoGPT list only the models Keep can send.** Before, a model with no reviewed host was listed and then refused when you sent.
+
+- **Provider files.** In a version 2 file the model list address may end with one switch such as `?detailed=true`, for a service that publishes context and image input only that way.
+
+Nothing in the vault or in sync changes. RC 1.0.17, RC 1.0.18 and RC 1.0.19 sync with each other.
+
+**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
+
+## RC 1.0.18
 
 - **Windows and Ubuntu: Keep syncs while its window is minimized.** Before this version, a minimized Keep stopped exchanging changes with your other devices. What you wrote on the phone reached the desktop only when you brought its window back. A reply that finished after you minimized Keep stayed on the desktop until then. Now a paired desktop exchanges changes for as long as Keep is running. A change made on a phone reached a minimized Windows window in about six seconds in our test.
 

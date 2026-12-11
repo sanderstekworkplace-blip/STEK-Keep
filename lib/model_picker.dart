@@ -5,7 +5,6 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'providers.dart';
-import 'router_offers.dart';
 import 'vault.dart';
 import 'appearance.dart';
 import 'keep_menu.dart';
@@ -475,7 +474,7 @@ class _ProviderEditorState extends State<_ProviderEditor>
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final host in reviewedRouterCompanies)
+                for (final host in p.companies)
                   identifiedControl(
                     'keep.provider.host.$host',
                     FilterChip(

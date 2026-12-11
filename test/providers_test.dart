@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keep/nanogpt_offers.dart';
 import 'package:keep/providers.dart';
 import 'package:keep/router_offers.dart';
 import 'package:keep/vault.dart';
@@ -45,12 +46,181 @@ void main() {
   test('reviewed companies come from the reviewed tags', () {
     expect(routerCompany('deepinfra/fp8'), 'deepinfra');
     expect(routerCompany('cloudflare'), 'cloudflare');
-    expect(reviewedRouterCompanies, containsAll(['deepinfra', 'wafer']));
-    expect(reviewedRouterCompanies, isNot(contains('deepinfra/fp8')));
-    expect(
-      reviewedRouterCompanies.toSet().length,
-      reviewedRouterCompanies.length,
+    final companies = _config(_router).companies;
+    expect(companies, containsAll(['deepinfra', 'wafer']));
+    expect(companies, isNot(contains('deepinfra/fp8')));
+    expect(companies.toSet().length, companies.length);
+    expect(_config(_direct).companies, isEmpty);
+  });
+
+  group('NanoGPT', () {
+    const nano = 'https://nano-gpt.com/api/v1/chat/completions';
+    const uncensored = 'z-ai/glm-5.3-uncensored';
+
+    test(
+      'the request names the reviewed hosts and requires zero retention',
+      () {
+        final config = _config(nano);
+        expect(config.router, true);
+        expect(config.openRouter, false);
+        // No session: NanoGPT has no such field, and Keep must not need one.
+        final body = modelEnvelope(
+          config,
+          uncensored,
+          const {'max_tokens': 64},
+          _messages,
+          null,
+        );
+        expect(body['provider'], {
+          'only': reviewedNanoGptOffers[uncensored],
+          'allow_fallbacks': false,
+          'require_parameters': true,
+          'zdr': true,
+        });
+        expect(body.containsKey('service_tier'), false);
+        expect(body.containsKey('session_id'), false);
+      },
     );
+
+    test('a name that only looks like NanoGPT is not this router', () {
+      for (final endpoint in [
+        'https://nano-gpt.com.example.org/api/v1/chat/completions',
+        'https://notnano-gpt.com/api/v1/chat/completions',
+      ]) {
+        expect(_config(endpoint).router, false);
+      }
+      expect(
+        _config('https://api.nano-gpt.com/api/v1/chat/completions').nanoGpt,
+        true,
+      );
+    });
+
+    test('the table holds no excluded host, flex tier or empty row', () {
+      for (final entry in reviewedNanoGptOffers.entries) {
+        expect(entry.value, isNotEmpty, reason: entry.key);
+        for (final host in entry.value) {
+          expect(
+            RegExp(
+              r'^(coreweave|featherless|parasail|aionlabs|zai)(-|$)|-flex$',
+            ).hasMatch(host),
+            false,
+            reason: '${entry.key} → $host',
+          );
+        }
+      }
+      // The pin this table replaced: NanoGPT does not class DeepInfra's
+      // GLM 5.3 as zero retention, so it is not offered there.
+      expect(
+        reviewedNanoGptOffers['z-ai/glm-5.3'],
+        isNot(contains('deepinfra')),
+      );
+    });
+
+    test('a region or speed tier belongs to its company', () {
+      expect(nanoGptCompany('wafer-us'), 'wafer');
+      expect(nanoGptCompany('scx-fast'), 'scx');
+      expect(nanoGptCompany('sailresearch-standard'), 'sailresearch');
+      expect(nanoGptCompany('kitani'), 'kitani');
+      final companies = _config(nano).companies;
+      expect(companies, containsAll(['arnict', 'heabsy', 'kitani', 'wafer']));
+      expect(companies, isNot(contains('wafer-us')));
+      expect(
+        (_envelope(
+              _config(nano),
+              'z-ai/glm-5.3',
+              permissiveHosts: ['kitani', 'wafer'],
+            )['provider']
+            as Map)['only'],
+        ['kitani', 'wafer', 'wafer-us'],
+      );
+    });
+
+    test('a model without a reviewed host is refused and not listed', () {
+      final config = _config(nano);
+      expect(
+        () => _envelope(config, 'lab/unreviewed-model'),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            contains('no reviewed zero-retention host'),
+          ),
+        ),
+      );
+      expect(
+        () => _envelope(config, 'z-ai/glm-4.6', permissiveHosts: ['kitani']),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            contains('None of your permissive hosts'),
+          ),
+        ),
+      );
+      final open = ProviderAccount(config, 'k', null, null);
+      final limited = ProviderAccount(
+        config,
+        'k',
+        null,
+        null,
+        permissive: true,
+        hosts: const ['kitani'],
+      );
+      expect(open.offers(uncensored), true);
+      expect(open.offers('lab/unreviewed-model'), false);
+      expect(limited.offers('google/gemma4-31b-splituntied'), true);
+      expect(limited.offers('z-ai/glm-4.6'), false);
+    });
+
+    test('a configuration may narrow the hosts and never add one', () {
+      final narrowed = _config(
+        nano,
+        routerHosts: {
+          uncensored: ['kitani'],
+        },
+      );
+      expect((_envelope(narrowed, uncensored)['provider'] as Map)['only'], [
+        'kitani',
+      ]);
+      final widened = _config(
+        nano,
+        routerHosts: {
+          uncensored: ['kitani', 'coreweave'],
+        },
+      );
+      expect(() => _envelope(widened, uncensored), throwsStateError);
+    });
+
+    test('only Chat Completions, and one literal switch on a catalog path', () {
+      Map<String, dynamic> file(int version, String path) => {
+        'version': version,
+        'id': 'nanogpt',
+        'name': 'NanoGPT',
+        'endpoint': nano,
+        'researched': '2026-12-11',
+        'sources': ['https://docs.nano-gpt.com/quickstart'],
+        'protocol': 'chat-completions',
+        'auth': 'bearer',
+        'stream': 'sse-usage',
+        'parameters': ['max_tokens', 'temperature'],
+        'discovery': {'path': path, 'auth': 'none', 'rows': 'data', 'id': 'id'},
+      };
+      expect(
+        ProviderConfig(
+          file(2, '/api/v1/models?detailed=true'),
+        ).json['discovery']['path'],
+        '/api/v1/models?detailed=true',
+      );
+      for (final refused in [
+        file(1, '/api/v1/models?detailed=true'),
+        file(2, '/api/v1/models?detailed=true&sort=mostused'),
+        file(2, '/api/v1/models?next=//example.org'),
+        file(2, '/api/v1/models?'),
+        {...file(2, '/api/v1/models'), 'protocol': 'responses'},
+      ]) {
+        expect(() => ProviderConfig(refused), throwsFormatException);
+      }
+    });
   });
 
   test('a router request without the limit keeps every reviewed tag', () {
@@ -178,6 +348,9 @@ void main() {
     expect(on.offers('mistralai/mistral-saba'), false);
     expect(on.offers(_model), true);
     expect(on.offers('lab/unreviewed-model'), false);
+    // A router model with no reviewed tag would be refused at send, so it is
+    // not offered with the switch off either.
+    expect(off.offers('lab/unreviewed-model'), false);
     expect(marked.offers('anything'), true);
 
     expect(off.label, 'Lab');
@@ -385,7 +558,7 @@ void main() {
   });
 
   test('the shipped provider files import', () {
-    for (final name in ['arliai', 'openrouter']) {
+    for (final name in ['arliai', 'nanogpt', 'openrouter']) {
       final config = ProviderConfig.parse(
         File('docs/$name.keep-provider.json').readAsStringSync(),
       );
