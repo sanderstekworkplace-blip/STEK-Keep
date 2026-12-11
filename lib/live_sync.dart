@@ -4,6 +4,8 @@ part of 'sync.dart';
 // remote head notification. SSE is a hint, never an authenticated history:
 // every pull and publish still passes through the same serialized ledger.
 // Keep the hint socket separate so a stopped listener cannot abort a commit.
+// The room decides when this runs: on Android while Keep is visible, on a
+// desktop for as long as the vault is open.
 class _AutomaticSync {
   final VaultSync owner;
   _AutomaticSync(this.owner);

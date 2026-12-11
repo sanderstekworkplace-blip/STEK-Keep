@@ -56,6 +56,10 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
     AppLifecycleState.resumed,
     AppLifecycleState.inactive,
   }.contains(WidgetsBinding.instance.lifecycleState);
+  // Windows reports a minimized window as hidden, and no scheduler reconciles
+  // for a desktop process. It exchanges changes for as long as it runs. A
+  // hidden Android app leaves that to KeepSyncJob.
+  bool get _exchanging => !Platform.isAndroid || _visible;
   // Foreground replication is independent of paid Director work. A long
   // reflection must not delay incoming edits or delay publishing local turns.
   Future<void> awayWriting() async {
@@ -79,7 +83,7 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_departing) return;
-    deviceSync.automatic.foreground(_visible);
+    deviceSync.automatic.foreground(_exchanging);
     if (_visible) {
       writingTimer ??= Timer.periodic(
         const Duration(seconds: 45),
@@ -241,7 +245,7 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
     deviceSync.automatic.start((paired) {
       if (Platform.isAndroid) unawaited(scheduleAndroidSync(paired));
     });
-    deviceSync.automatic.foreground(_visible);
+    deviceSync.automatic.foreground(_exchanging);
     if (_visible) {
       writingTimer = Timer.periodic(
         const Duration(seconds: 45),

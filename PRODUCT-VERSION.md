@@ -1,6 +1,16 @@
-# Keep — RC 1.0.17
+# Keep — RC 1.0.18
 
 ## Changes
+
+- **Windows and Ubuntu: Keep syncs while its window is minimized.** Before this version, a minimized Keep stopped exchanging changes with your other devices. What you wrote on the phone reached the desktop only when you brought its window back. A reply that finished after you minimized Keep stayed on the desktop until then. Now a paired desktop exchanges changes for as long as Keep is running. A change made on a phone reached a minimized Windows window in about six seconds in our test.
+
+Keep syncs only while it is running. To have the desktop current whenever you sit down, turn on **Settings → Windows → Run Keep at startup**.
+
+Android is unchanged. It syncs while Keep is open and now and then in the background. Nothing in the vault changes. RC 1.0.17 and RC 1.0.18 sync with each other. RC 1.0.16 and earlier cannot sync with a vault that RC 1.0.17 or later has synced.
+
+**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
+
+## RC 1.0.17
 
 - **Deleting something removes it from your sync project.** Before this version, a synced vault kept an encrypted marker in your Firebase project for every record you had deleted, and every list of changes any device had ever published. Firebase could not read them, but they stayed and they grew. Now, when you delete or erase, Keep publishes one signed list of the records that exist, then erases the deleted record’s encrypted content, the lists that named it and everything older than the new list. No marker of the record is kept in the project or on a device. Each paired device drops the record at its next sync.
 

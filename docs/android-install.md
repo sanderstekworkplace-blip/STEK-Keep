@@ -23,7 +23,7 @@ RC 1.0.16 and later are signed with a new key. The key that signed RC 1.0.2 to R
 
    Neither one carries your providers and API keys. Have the keys at hand, or plan to use **Send providers** from a paired device.
 2. **Uninstall Keep** from the phone.
-3. **Install RC 1.0.17** by either route below.
+3. **Install RC 1.0.18** by either route below.
 4. **Bring your vault back.** With a backup: **Room tools → Vault & sync → Vault → Open backup in a separate vault**, with the file and its password. With sync: pair the phone again as a new device, as in [Set up device sync](../MIGRATION.md#set-up-device-sync). The old pairing does not come back, even from a backup.
 5. **Enter your providers** again, or choose **Send providers** beside the phone on a paired device.
 
@@ -99,7 +99,7 @@ Google’s developer verification does not apply to ADB, and there is no waiting
 5. Download the APK to the computer, open a terminal in that folder and run the command below with the file name you downloaded.
 
 ```sh
-adb install -r Keep-RC-1.0.17-Android-arm64.apk
+adb install -r Keep-RC-1.0.18-Android-arm64.apk
 ```
 
 `Success` means Keep is installed. You can turn **USB debugging** off again afterward.
