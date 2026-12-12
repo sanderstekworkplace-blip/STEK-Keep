@@ -1,6 +1,14 @@
-# Keep — RC 1.0.20
+# Keep — RC 1.0.21
 
 ## Changes
+
+- **The Soul model gets better instructions.** What Keep tells the Soul model changed after reading compiled Figures. It is now told to keep each sample reply in one place and to follow what the two bodies can do from where the last sentence left them: two hands, clothes as they were left, a sentence to get anywhere else. It is told to speak to you as “you” in every line of narration, and to have the Figure say what it does and wants in plain sentences, without “I do this, not that” and without orders that carry a threat. The opening sentence keeps who is who the way you wrote it. A compiled Figure you already have stays as it is: press **Compile again** in **Figure editor → Soul Engine** to get one written the new way.
+
+The vault and device sync are the same as RC 1.0.20.
+
+**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
+
+## RC 1.0.20
 
 - **After Dark belongs to each Figure.** The Figure editor has an **After Dark** tab with the switch and five text fields: what you love about this Figure’s body, what you want the two of you to do, who runs it, kinks and dynamic, looks and dirty talk. Write them in your own words. Each Figure keeps its own answers and any field can stay empty. The single After Dark prompt in Settings is gone, and this version deletes its saved text when it opens your vault. Copy anything you want from it into a Figure’s fields before you update.
 

@@ -1,4 +1,4 @@
-# Keep RC 1.0.20 on desktop Linux
+# Keep RC 1.0.21 on desktop Linux
 
 ## Ubuntu 24.04 x86-64 on Wayland
 
@@ -18,11 +18,11 @@ sudo rm /etc/apt/sources.list.d/sanderstek-keep.sources /usr/share/keyrings/sand
 
 Add `-s -- 1.0.12` after `sh` to install one named release from its GitHub release page. That path checks the `.deb` against its published SHA-256 checksum and does not add the software source.
 
-To install without the installer, download the [Ubuntu package](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.20/Keep-RC-1.0.20-Ubuntu-amd64.deb) and its [SHA-256 checksum](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.20/Keep-RC-1.0.20-Ubuntu-amd64.deb.sha256) into one directory and run
+To install without the installer, download the [Ubuntu package](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.21/Keep-RC-1.0.21-Ubuntu-amd64.deb) and its [SHA-256 checksum](https://github.com/sanderstekworkplace-blip/STEK-Keep/releases/download/v1.0.21/Keep-RC-1.0.21-Ubuntu-amd64.deb.sha256) into one directory and run
 
 ```sh
-sha256sum -c Keep-RC-1.0.20-Ubuntu-amd64.deb.sha256 &&
-  sudo apt install ./Keep-RC-1.0.20-Ubuntu-amd64.deb
+sha256sum -c Keep-RC-1.0.21-Ubuntu-amd64.deb.sha256 &&
+  sudo apt install ./Keep-RC-1.0.21-Ubuntu-amd64.deb
 ```
 
 Want to build it yourself? The recipe follows. We help troubleshoot the Ubuntu build. You handle any distro packages you make from it.
@@ -51,10 +51,10 @@ flutter --version
 
 ## Build and launch
 
-The `v1.0.20` tag contains the RC 1.0.20 app, build 2084, and the recipe for this Debian package. The same tag identifies the signed Windows and Android downloads.
+The `v1.0.21` tag contains the RC 1.0.21 app, build 2085, and the recipe for this Debian package. The same tag identifies the signed Windows and Android downloads.
 
 ```sh
-git clone --depth 1 --branch v1.0.20 https://github.com/sanderstekworkplace-blip/STEK-Keep.git
+git clone --depth 1 --branch v1.0.21 https://github.com/sanderstekworkplace-blip/STEK-Keep.git
 cd STEK-Keep
 flutter pub get --enforce-lockfile
 flutter build linux --release --no-pub
@@ -69,7 +69,7 @@ To make the `.deb`, run `./linux/package-deb.sh` from the checkout after the Flu
 
 ## Fedora and Arch
 
-- **Fedora.** Download the Ubuntu package above. With `alien` and the RPM build tools installed, run `alien --to-rpm --keep-version ./Keep-RC-1.0.20-Ubuntu-amd64.deb`. Check the resulting RPM's dependencies on your Fedora release before installing it. [Alien manual](https://manpages.debian.org/trixie/alien/alien.1p.en.html).
+- **Fedora.** Download the Ubuntu package above. With `alien` and the RPM build tools installed, run `alien --to-rpm --keep-version ./Keep-RC-1.0.21-Ubuntu-amd64.deb`. Check the resulting RPM's dependencies on your Fedora release before installing it. [Alien manual](https://manpages.debian.org/trixie/alien/alien.1p.en.html).
 - **Arch.** Check out the same source tag, install the Arch equivalents of the Ubuntu build dependencies above, and use the pinned Flutter SDK and build commands. If you write a PKGBUILD, package the whole `bundle/` directory. We know you already had an editor open.
 
 We ran that `alien` command against the published package on Ubuntu. It produced an x86-64 RPM with the launcher, desktop entry and bundled device-key library. Running the result on Fedora and building on Arch are community territory.
