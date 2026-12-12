@@ -1166,10 +1166,13 @@ const soulCompileKind = 'Soul compile';
 
 // What the Soul model wrote for one Figure, with what it was written from.
 // basis is the digest of the authored text it read: a different digest today
-// means the owner has edited the Figure since.
+// means the owner has edited the Figure since. The owner can change the text
+// itself in Soul Engine; edited is when they last did, and is absent from a
+// compile nobody has touched.
 class SoulCompile {
   final String mode, text, model, basis, size;
   final int at;
+  final int? edited;
   const SoulCompile({
     required this.mode,
     required this.text,
@@ -1177,6 +1180,7 @@ class SoulCompile {
     required this.basis,
     required this.size,
     required this.at,
+    this.edited,
   });
   static SoulCompile? from(String mode, String? stored) {
     if (stored == null) return null;
@@ -1188,8 +1192,20 @@ class SoulCompile {
       basis: row['basis'],
       size: row['size'],
       at: row['at'],
+      edited: row['edited'],
     );
   }
+
+  /// The same compile with the owner's wording in place of the model's.
+  SoulCompile rewritten(String words, int when) => SoulCompile(
+    mode: mode,
+    text: words,
+    model: model,
+    basis: basis,
+    size: size,
+    at: at,
+    edited: when,
+  );
 
   Map<String, Object?> get fields => {
     'text': text,
@@ -1197,6 +1213,7 @@ class SoulCompile {
     'basis': basis,
     'size': size,
     'at': at,
+    'edited': ?edited,
   };
 }
 

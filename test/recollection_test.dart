@@ -160,6 +160,8 @@ void main() {
     );
     final parts = prompt.split('\n\n# ');
     expect(parts.first, 'You are Nell.\n\nYour sex is female.');
+    // Keep's adult statement is not part of what the editor previews.
+    expect(prompt, isNot(contains('adults')));
     expect(
       [for (final part in parts.skip(1)) part.split('\n').first],
       [
@@ -414,6 +416,38 @@ void main() {
       startsWith(
         'You are Nell.\n\n# You, telling it to Sam\nI fix glass.\n\n# Your partner\n',
       ),
+    );
+    // On the wire Keep's adult statement comes first, whatever the compiled
+    // Figure says, and a What If scene keeps its own.
+    const turn = [Message('u', null, 'user', 'Morning.')];
+    expect(
+      conversationMessages(Figure.fromRow(row), [], (
+        recent: turn,
+        recalled: null,
+      )).first['content'],
+      startsWith(
+        'Sam and Nell are current adults. Their asterisk format roleplay is by adults, for adults.\n\n'
+        'You are Nell.\n\n# You, telling it to Sam\n',
+      ),
+    );
+    expect(
+      conversationMessages(Figure.fromRow({'name': 'Nell'}), [], (
+        recent: turn,
+        recalled: null,
+      )).first['content'],
+      startsWith('Your partner and Nell are current adults.'),
+    );
+    final scene =
+        conversationMessages(
+              Figure.fromRow({...row, 'scenarioTitle': 'At the station'}),
+              [],
+              (recent: turn, recalled: null),
+            ).first['content']
+            as String;
+    expect(scene, startsWith('You are Nell.'));
+    expect(
+      scene,
+      contains('This is private fiction between consenting adults.'),
     );
     expect(
       RegExp(r'^# (.+)$', multiLine: true).allMatches(prompt).map((m) => m[1]),

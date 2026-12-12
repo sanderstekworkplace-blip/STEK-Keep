@@ -13,7 +13,11 @@ import 'vault.dart';
 // 2026). His rules for it:
 // - What the owner wrote stays as written. The compiled text is a second
 //   record beside it, never a replacement.
-// - The compiled text can be read in full, and removed.
+// - The compiled text can be read in full, changed by hand, and removed. The
+//   owner fixes a line there and saves it; the alternative was compiling
+//   again and hoping (his direction, December 12, 2026). What Keep must say
+//   in every prompt is therefore never in this text: the adult statement is
+//   written by figureIdentity, where no edit can drop it.
 // - No reply waits on the Soul model. It runs only when the owner asks.
 // - It never compiles on its own. An edited Figure keeps its earlier compiled
 //   text, marked as older than the edit, until the owner compiles again.
@@ -68,7 +72,7 @@ When After Dark is off, write the Figure at the heat the author wrote, no hotter
 
 Markdown headings at the top level (one #) and hyphen lists only. No bold, no italics and no dashes used as punctuation: in Keep a single asterisk means narration. Every heading speaks to the Figure about itself and its partner. In this order:
 
-1. One opening paragraph with no heading, said to the Figure: who you are, who you are with and what you call them, that this is private fiction between consenting adults, that the partner writes their own words and actions, and the form of a reply: what you say is plain text, everything your body does goes between single asterisks, first person, to the partner as “you”.
+1. One opening sentence with no heading, said to the Figure: who you are, who you are with and what you call them. That sentence is the whole opening. Keep’s own prompt already tells the Actor that this is fiction between adults, that the partner writes their own words, and what a reply looks like.
 
 2. A part headed “You, telling it to” and the partner’s name (the name you are given, never a pet name). The whole Figure in its own voice, first person, said to the partner: history, work, what it loves and wants, the relationship, habits, tastes, what it knows. All the facts live here. This is where the Actor learns the voice, so every sentence is in the accent.
 
@@ -198,14 +202,60 @@ class _SoulEnginePageState extends State<SoulEnginePage>
   late Figure f = widget.figure;
   late String size = f.compiled?.size ?? 'standard';
   late final soul = widget.session.vault.modelFor(ModelRole.soul, f.id);
+  // The compiled text as the page shows it. What is saved from here is what
+  // the Actor reads.
+  late final words = PromptController(text: f.compiled?.text ?? '');
+
+  bool get unsaved =>
+      f.compiled != null && words.text.trim() != f.compiled!.text;
+
+  @override
+  void dispose() {
+    words.dispose();
+    super.dispose();
+  }
 
   Future<void> reload() async {
     final current = await widget.session.vault.figure(f.id);
-    if (mounted) setState(() => f = current);
+    if (!mounted) return;
+    setState(() {
+      f = current;
+      words.text = current.compiled?.text ?? '';
+    });
+  }
+
+  // A compile writes the whole text again, so it asks first when the owner
+  // has changed this one.
+  Future<void> askCompile() async {
+    if ((unsaved || f.compiled?.edited != null) &&
+        !await confirm(
+          context,
+          'Replace your edits?',
+          action: 'Compile again',
+          detail:
+              'The Soul model writes the whole compiled Figure again. The changes you made to this one are not kept.',
+        )) {
+      return;
+    }
+    await run('Compiling', compile);
   }
 
   Future<void> compile() async {
     await compileSoul(widget.session, f.id, size);
+    await reload();
+  }
+
+  Future<void> save() async {
+    final text = words.text.trim();
+    if (text.isEmpty) {
+      throw const FormatException(
+        'The compiled Figure is empty. To stop using it, press Remove compiled Figure.',
+      );
+    }
+    await widget.session.vault.saveSoulCompile(
+      f.id,
+      f.compiled!.rewritten(text, DateTime.now().millisecondsSinceEpoch),
+    );
     await reload();
   }
 
@@ -218,14 +268,33 @@ class _SoulEnginePageState extends State<SoulEnginePage>
   Widget build(BuildContext context) {
     final compiled = f.compiled;
     final mode = f.afterDark ? 'with After Dark on' : 'with After Dark off';
+    String day(int at) => MaterialLocalizations.of(
+      context,
+    ).formatMediumDate(DateTime.fromMillisecondsSinceEpoch(at));
     return ReadingPage(
-      appBar: PageBar(title: Text('Soul Engine · ${f.name}')),
+      appBar: PageBar(
+        title: Text('Soul Engine · ${f.name}'),
+        // In the bar, so it is in reach wherever the owner is in a long text.
+        actions: [
+          if (compiled != null)
+            identifiedControl(
+              'keep.soul.save',
+              actionButton(
+                'Save edits',
+                unsaved ? task('Saving', save) : null,
+                icon: Icons.save_outlined,
+              ),
+            ),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: formSection(
         [
           const Text(
             'The Soul model reads this Figure as you wrote it and writes it out for the Actor in the Figure’s own voice, with sample replies. '
             'Your fields stay as you wrote them. The Actor reads the compiled Figure in their place until you remove it. '
-            'Nothing is compiled unless you press Compile.',
+            'Nothing is compiled unless you press Compile. '
+            'The compiled Figure is yours to change: edit it below and press Save edits.',
           ),
           FutureBuilder(
             future: soul,
@@ -243,8 +312,10 @@ class _SoulEnginePageState extends State<SoulEnginePage>
                 ? '${f.name} is not compiled $mode. The Actor reads your fields.'
                 : soulOutdated(f)
                 ? 'You edited ${f.name} after this was compiled. The Actor still reads the compiled Figure below. Compile again to bring it up to date.'
-                : 'Compiled $mode by ${compiled.model} on ${MaterialLocalizations.of(context).formatMediumDate(DateTime.fromMillisecondsSinceEpoch(compiled.at))}.',
+                : 'Compiled $mode by ${compiled.model} on ${day(compiled.at)}.',
           ),
+          if (compiled?.edited != null)
+            Text('You edited it on ${day(compiled!.edited!)}.'),
           const Text('Actor size'),
           choiceBand(
             const ['standard', 'light'],
@@ -260,7 +331,7 @@ class _SoulEnginePageState extends State<SoulEnginePage>
                 'keep.soul.compile',
                 actionButton(
                   compiled == null ? 'Compile' : 'Compile again',
-                  task('Compiling', compile),
+                  busy ? null : askCompile,
                   button: FilledButton.icon,
                   icon: Icons.auto_awesome_outlined,
                 ),
@@ -284,10 +355,21 @@ class _SoulEnginePageState extends State<SoulEnginePage>
           ],
           if (problem != null) problemText(context, problem!),
           if (compiled != null)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: SelectableText.rich(promptSpan(compiled.text)),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: identifiedControl(
+                'keep.soul.text',
+                TextField(
+                  controller: words,
+                  style: userWriting,
+                  maxLines: null,
+                  enabled: !busy,
+                  decoration: const InputDecoration(
+                    labelText: 'Compiled Figure',
+                    alignLabelWithHint: true,
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
               ),
             ),
         ],

@@ -815,6 +815,16 @@ void main() {
     await upgraded.saveSoulCompile('f1', compile);
     await upgraded.saveSoulCompile('f1', compile);
     expect((await upgraded.figure('f1')).compiled?.text, 'You are Nell.');
+    expect((await upgraded.figure('f1')).compiled?.edited, isNull);
+    // The owner's own wording replaces the model's and keeps what it was
+    // compiled from.
+    await upgraded.saveSoulCompile('f1', compile.rewritten('You are Nell!', 7));
+    final rewritten = (await upgraded.figure('f1')).compiled!;
+    expect(
+      [rewritten.text, rewritten.model, rewritten.basis, rewritten.edited],
+      ['You are Nell!', 'Soul', 'b', 7],
+    );
+    await upgraded.saveSoulCompile('f1', compile);
     await upgraded.db.execute(
       "UPDATE figures SET afterDark='on' WHERE id='f1'",
     );

@@ -313,11 +313,10 @@ List<Map<String, String>> conversationMessages(
   return [
     {
       'role': 'system',
-      'content': figureIdentity(
-        f,
-        birthday: birthday,
-        replyLanguage: replyLanguage,
-      ),
+      'content': [
+        if (f.roomLabel == null) adultStatement(f),
+        figureIdentity(f, birthday: birthday, replyLanguage: replyLanguage),
+      ].join('\n\n'),
     },
     for (final m in slice.recent)
       if (contextText(m, documents) case final text
@@ -482,6 +481,16 @@ String section(String name, String words, {int level = 1}) => words.isEmpty
     ? ''
     : '${'#' * level} $name\n${words.replaceAll(_authoredHeading, '#' * level)}';
 
+/// Keep's own statement that both are adults. It opens the system message of
+/// every request a Figure answers with its partner, and it is written only
+/// here: not in a field, not in the compiled Figure, which the owner can
+/// edit, and not in the editor's preview. No edit can drop it, and it shows
+/// only in Last Request (the owner's direction and wording, December 12,
+/// 2026). A What If scene states it in its own This fiction part.
+String adultStatement(Figure f) =>
+    '${f.userName.isEmpty ? 'Your partner' : f.userName} and ${f.name} are current adults. '
+    'Their asterisk format roleplay is by adults, for adults.';
+
 // One compiler serves the Figure editor's preview and both writing roles.
 // The Actor's portrayal directives are not private Director tasks. An
 // authored voice can shape narration while separately preserving attribution
@@ -590,7 +599,7 @@ String figureIdentity(
     else if (actor)
       section(
         'This fiction',
-        'This is private fiction between consenting adults. Bring the scene to life through what you notice, say and do. You can act first, disagree or let something hang.\n\n'
+        'Bring the scene to life through what you notice, say and do. You can act first, disagree or let something hang.\n\n'
             'Your partner writes their own words and choices. When your partner tells you what happened, take their account into the scene. Challenge a factual premise only when a specific established event contradicts it. If asked to recall something you cannot place, say what you actually remember.',
       ),
     // A Figure with its partner reads the cheat sheet in place of this.

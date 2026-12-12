@@ -6,7 +6,7 @@ import 'blackflag.dart';
 
 /// This build. `test/updates_test.dart` holds these to `pubspec.yaml`, so a
 /// release that bumps one and not the other fails its tests.
-const keepStage = 'RC', keepVersion = '1.0.20', keepBuild = 2083;
+const keepStage = 'RC', keepVersion = '1.0.20', keepBuild = 2084;
 
 const _repository = 'https://github.com/sanderstekworkplace-blip/STEK-Keep';
 
