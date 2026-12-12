@@ -1,0 +1,29 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Architectures: amd64
+Codename: stable
+Components: main
+Date: Sat, 12 Dec 2026 11:08:04 +0000
+Label: Keep
+Origin: SandersTek
+Suite: stable
+MD5Sum:
+ 008269f57d0219aa6be5669636477984              954 main/binary-amd64/Packages
+ b0fc7cc199d361da26d4f6ef1d7688e5              590 main/binary-amd64/Packages.gz
+SHA1:
+ e80ed9d854605975452e06ade4b696561a8ef950              954 main/binary-amd64/Packages
+ 5b2d902bd29e421e3ab60700e0d3f343b31d987c              590 main/binary-amd64/Packages.gz
+SHA256:
+ 303f5751614b43e8a09b7ecb4fc1586ff0ccdfda0c5b0a684968d7e3f369a4f8              954 main/binary-amd64/Packages
+ 315cb4a4c394efed3a225b7688ce8aeb9688033681e93ef8d6e8cf4864f55a38              590 main/binary-amd64/Packages.gz
+SHA512:
+ 2e69fdfa8ee1cf6534061adaba27e88bbf630bb245b292f8f125d63edb3b4a2a4ed4d93c04476f259eb87f24edd2d1e5724821023d49d03de1b3ad0d0713bff2              954 main/binary-amd64/Packages
+ 6ce1c670b7e62a3e274ac47f5cb6a2f3d2b04d1e6b51032222906cadd40473fcde92e117a6c613c1e5d119a39c4f17c759e9ab46c074664fe777a912a6d205f6              590 main/binary-amd64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iHUEARYKAB0WIQTJbSHKL9kfYZsAaYnzvXk6zdbH2QUCax0rFAAKCRDzvXk6zdbH
+2R4hAQCny7jrtTn0nluGMbik9yFNtD6vf+vTM7kxmoo1gb98mQEA6j2uMLd5yU8S
+B0q6AgAn1i39P0OlH4VK83wtftWPvQg=
+=x5uo
+-----END PGP SIGNATURE-----
