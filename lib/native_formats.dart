@@ -116,15 +116,43 @@ enum ProviderProtocol {
       // blocks out.
       if (role == 'system' && (this == anthropic || this == gemini)) {
         system.add(block);
-      } else if (this != gemini && attached == null && !marked) {
+        continue;
+      }
+      final wireRole = this == gemini && role == 'assistant' ? 'model' : role;
+      final content = this == gemini ? 'parts' : 'content';
+      final plain = this != gemini && attached == null && !marked;
+      final previous = turns.lastOrNull;
+      // Two turns in a row from one role become one turn. A Director task
+      // follows its quoted exchanges, and an excluded reply leaves two partner
+      // messages side by side. Some chat templates refuse a request whose
+      // roles do not alternate. A cache mark stays on its own block.
+      if (previous != null &&
+          role != 'system' &&
+          previous['role'] == wireRole) {
+        final earlier = previous[content];
+        turns.last = {
+          'role': wireRole,
+          content: plain && earlier is String
+              ? '$earlier\n\n$text'
+              : [
+                  if (earlier is String)
+                    {
+                      if (this != gemini)
+                        'type': this == responses ? 'input_text' : 'text',
+                      'text': earlier,
+                    }
+                  else
+                    ...earlier as List,
+                  block,
+                  if (attached != null) _image(attached),
+                ],
+        };
+      } else if (plain) {
         turns.add(m);
       } else {
         turns.add({
-          'role': this == gemini && role == 'assistant' ? 'model' : role,
-          (this == gemini ? 'parts' : 'content'): [
-            block,
-            if (attached != null) _image(attached),
-          ],
+          'role': wireRole,
+          content: [block, if (attached != null) _image(attached)],
         });
       }
     }

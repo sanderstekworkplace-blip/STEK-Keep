@@ -15,10 +15,41 @@ import 'package:keep/sync.dart' show VaultSync;
 import 'package:keep/request_stats.dart';
 import 'package:keep/conversation.dart' show Inference;
 import 'package:sqlite3/sqlite3.dart' as sqlite;
+import 'package:sqlite_async/sqlite_async.dart' show SqliteWriteContext;
 import 'package:keep/figure_file.dart';
 import 'package:keep/figure_card.dart';
 import 'package:archive/archive.dart';
 import 'package:keep/cloned_voice.dart';
+
+// Returns a current vault's tables and triggers to what schema 23 held.
+Future<void> toSchema23(SqliteWriteContext tx) async {
+  final edits = await tx.getOptional(
+    "SELECT sql FROM sqlite_master WHERE name='sync_figures_UPDATE'",
+  );
+  if (edits != null) await tx.execute('DROP TRIGGER sync_figures_UPDATE');
+  for (final column in afterDarkColumns) {
+    await tx.execute('ALTER TABLE figures DROP COLUMN $column');
+  }
+  if (edits != null) {
+    final sql = edits['sql'] as String;
+    expect(
+      sql,
+      contains('voiceExample,${afterDarkColumns.join(',')},afterDark,'),
+    );
+    await tx.execute(sql.replaceFirst('${afterDarkColumns.join(',')},', ''));
+    for (final event in ['INSERT', 'UPDATE', 'DELETE']) {
+      await tx.execute('DROP TRIGGER sync_souls_$event');
+    }
+  }
+  await tx.execute('DROP TABLE souls');
+  await tx.execute('DROP TRIGGER remove_figure_preferences');
+  await tx.execute(
+    '''CREATE TRIGGER remove_figure_preferences AFTER DELETE ON figures
+  BEGIN DELETE FROM preferences WHERE key='voice.'||OLD.id OR instr(key,'model.'||OLD.id||'.')=1
+  OR instr(key,'model.director.'||OLD.id||'.')=1; END''',
+  );
+  await tx.execute('PRAGMA user_version=23');
+}
 
 // A filesystem can fail after writing the first blocks. Drive that point
 // deterministically while using real files for the destination and its sibling.
@@ -642,6 +673,7 @@ void main() {
         jsonEncode([head]),
       ],
     );
+    await previous.db.writeTransaction(toSchema23);
     await previous.db.execute('ALTER TABLE wandering DROP COLUMN body');
     await previous.db.execute('ALTER TABLE messages DROP COLUMN directed');
     await previous.db.execute('ALTER TABLE figures DROP COLUMN realTime');
@@ -683,6 +715,7 @@ void main() {
         );
         await VaultSync.trackContent(tx);
         // Return the paired vault to what schema 22 held.
+        await toSchema23(tx);
         final current =
             (await tx.get(
                   "SELECT sql FROM sqlite_master WHERE name='sync_figures_UPDATE'",
@@ -723,6 +756,92 @@ void main() {
       );
     },
   );
+
+  test('schema 23 gains each Figure’s After Dark fields and the Soul model', () async {
+    final previous = await Vault.open();
+    await insertFigure(previous, 'f1', 'Nell');
+    await previous.db.writeTransaction((tx) async {
+      await tx.execute(
+        'CREATE TABLE sync_rows(kind TEXT,id TEXT,figure TEXT NOT NULL,v INTEGER NOT NULL,writer TEXT NOT NULL,gone INTEGER NOT NULL,dirty INTEGER NOT NULL, PRIMARY KEY(kind,id))',
+      );
+      await VaultSync.trackContent(tx);
+      await tx.execute(
+        "INSERT INTO preferences VALUES('room.option.afterDarkPrompt','Earlier vault-wide direction.')",
+      );
+      await tx.execute("DELETE FROM sync_rows WHERE kind='souls'");
+      await tx.execute('UPDATE sync_rows SET dirty=0');
+      await toSchema23(tx);
+    });
+    await previous.close();
+    final upgraded = await studio();
+    expect((await upgraded.figure('f1')).darkBody, '');
+    // An After Dark field publishes its edit from a paired vault.
+    await upgraded.db.execute(
+      "UPDATE figures SET darkBody='Long legs.' WHERE id='f1'",
+    );
+    expect(
+      await upgraded.db.get(
+        "SELECT v,dirty FROM sync_rows WHERE kind='figures' AND id='f1'",
+      ),
+      {'v': 2, 'dirty': 1},
+    );
+    // So does a Soul model selection, the same way a Director's does.
+    const soul = ModelSettings(endpoint: 'provider:arliai', model: 'Soul');
+    await upgraded.saveModel('f1', soul, role: ModelRole.soul);
+    expect((await upgraded.modelFor(ModelRole.soul, 'f1')).model, 'Soul');
+    expect((await upgraded.modelFor(ModelRole.soul, 'other')).model, '');
+    expect(
+      await upgraded.db.get(
+        "SELECT figure,gone,dirty FROM sync_rows WHERE kind='souls' AND id='f1'",
+      ),
+      {'figure': 'f1', 'gone': 0, 'dirty': 1},
+    );
+    // The vault-wide After Dark prompt is gone with its setting.
+    expect(
+      await upgraded.db.getOptional(
+        "SELECT 1 FROM preferences WHERE key='room.option.afterDarkPrompt'",
+      ),
+      isNull,
+    );
+    // A compiled Figure is kept per After Dark mode and leaves with the Figure.
+    const compile = SoulCompile(
+      mode: 'plain',
+      text: 'You are Nell.',
+      model: 'Soul',
+      basis: 'b',
+      size: 'standard',
+      at: 1,
+    );
+    await upgraded.saveSoulCompile('f1', compile);
+    await upgraded.saveSoulCompile('f1', compile);
+    expect((await upgraded.figure('f1')).compiled?.text, 'You are Nell.');
+    await upgraded.db.execute(
+      "UPDATE figures SET afterDark='on' WHERE id='f1'",
+    );
+    expect((await upgraded.figure('f1')).compiled, isNull);
+    await upgraded.db.execute("UPDATE figures SET afterDark='' WHERE id='f1'");
+    expect(
+      (await upgraded.db.get(
+        "SELECT count(*) AS n FROM assets WHERE kind='Soul compile'",
+      ))['n'],
+      1,
+    );
+    await upgraded.removeSoulCompile('f1', 'plain');
+    expect((await upgraded.figure('f1')).compiled, isNull);
+    await upgraded.saveSoulCompile('f1', compile);
+    await upgraded.db.execute("DELETE FROM figures WHERE id='f1'");
+    expect(
+      await upgraded.db.getAll(
+        "SELECT 1 FROM assets UNION ALL SELECT 1 FROM souls",
+      ),
+      isEmpty,
+    );
+    expect(await upgraded.db.getAll('PRAGMA foreign_key_check'), isEmpty);
+    expect(
+      (await upgraded.db.get('PRAGMA user_version')).values.first,
+      vaultVersion,
+    );
+  });
 
   test(
     'latest conversation supplies the first room until this device visits a chat',
@@ -900,7 +1019,7 @@ void main() {
           await source.saveModel(id, custom);
           await source.saveModel(id, portable);
           await source.saveModel(id, custom);
-          await source.saveModel(id, portable, director: true);
+          await source.saveModel(id, portable, role: ModelRole.director);
           // The real writer produces the bytes the Figure importer will review.
           final cardFile = File('${root.path}/$id.zip');
           await cardFile.writeAsBytes(
@@ -919,7 +1038,7 @@ void main() {
           );
           // Leave one dormant local setting alongside the portable one.
           await source.saveModel(id, portable);
-          await source.saveModel(id, custom, director: true);
+          await source.saveModel(id, custom, role: ModelRole.director);
         }
         final file = File('${root.path}/routes.keepvault');
         const pass = 'silver clocks at noon';

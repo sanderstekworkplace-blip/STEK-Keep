@@ -9,7 +9,8 @@ import 'room_tools.dart';
 import 'composer_menu.dart';
 import 'navigation.dart';
 import 'lab.dart';
-import 'recollection.dart' show savedAfterDarkPrompt, savedReplyLanguage;
+import 'recollection.dart' show savedReplyLanguage;
+import 'soul_engine.dart';
 import 'preferences.dart';
 import 'enthusiast_stats.dart';
 import 'wandering.dart';
@@ -430,7 +431,8 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
       'figure.import': importFigure,
       'providers': () => openProviders(context, v),
       'models.actor': () => editModel(),
-      'models.director': () => editModel(null, true),
+      'models.director': () => editModel(null, ModelRole.director),
+      'models.soul': () => editModel(null, ModelRole.soul),
       'profile': () async {
         if (await editUserProfile(context, v)) await refresh();
       },
@@ -449,7 +451,13 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
         for (final id in figureSections.keys)
           'figure.$id': () => edit(f, section: id),
         'figure.actor': () => editModel(f),
-        'figure.director': () => editModel(f, true),
+        'figure.director': () => editModel(f, ModelRole.director),
+        'figure.soul': () => editModel(f, ModelRole.soul),
+        if (f.roomLabel == null)
+          'soul-engine': () async {
+            await open(SoulEnginePage(session, f), 'soul-engine');
+            await refresh();
+          },
         'what-if.create': () async {
           final premise = await editText(
             'What If · scene premise',
@@ -498,7 +506,6 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
           route: await widget.vault.everyFigure(),
         );
     final birthday = await widget.vault.declaredBirthday();
-    final afterDarkPrompt = await savedAfterDarkPrompt(widget.vault);
     final replyLanguage = await savedReplyLanguage(widget.vault);
     if (!mounted) return;
     final id = await showDialog<String>(
@@ -512,7 +519,6 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
         figure,
         creating: existing == null,
         section: section,
-        afterDarkPrompt: afterDarkPrompt,
         replyLanguage: replyLanguage,
         birthday: birthday,
       ),
@@ -520,31 +526,29 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
     if (id != null) await refresh(existing == null ? id : null);
   }
 
-  Future<void> editModel([Figure? figure, bool director = false]) async {
+  Future<void> editModel([
+    Figure? figure,
+    ModelRole role = ModelRole.actor,
+  ]) async {
     final id = figure?.id ?? everyFigureId;
-    final choice = director
-        ? await widget.vault.directorFor(id)
-        : figure?.route ?? await widget.vault.everyFigure();
-    final follows = director
-        ? await widget.vault.db.getOptional(
-                'SELECT id FROM directors WHERE id=? AND model IS NOT NULL',
-                [id],
-              ) ==
-              null
-        : figure?.followsDefault ?? false;
+    final choice = role == ModelRole.actor
+        ? figure?.route ?? await widget.vault.everyFigure()
+        : await widget.vault.modelFor(role, id);
+    final follows = role == ModelRole.actor
+        ? figure?.followsDefault ?? false
+        : await widget.vault.followsDefault(role, id);
     if (!mounted) return;
     final saved = await dialog<bool>(
       context,
       (_) => ModelEditor(
         widget.vault,
         id,
-        '${figure?.name ?? 'Every Figure'} · ${director ? 'Director' : 'Actor'} model',
+        '${figure?.name ?? 'Every Figure'} · ${role.label} model',
         choice,
         following: follows,
-        director: director,
+        role: role,
       ),
-      name:
-          "${figure == null ? 'models' : 'figure'}.${director ? 'director' : 'actor'}",
+      name: "${figure == null ? 'models' : 'figure'}.${role.name}",
     );
     if (saved == true) await refresh();
   }
@@ -1019,11 +1023,18 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
           ),
           screen('figure.actor', 'Actor model', f.route.model),
           screen('figure.director', 'Director model'),
+          screen('figure.soul', 'Soul model'),
           screen('history', 'Conversation history'),
           screen('last-request', 'Last Request'),
         ]),
         ToolGroup('editor', 'Figure editor', Icons.person_outline, [
           screen('figure.identity', 'Figure editor', f.name),
+          if (f.roomLabel == null)
+            screen(
+              'soul-engine',
+              'Soul Engine',
+              'Compile ${f.name} for the Actor',
+            ),
           screen('album', 'Album', 'Portrait and artwork'),
           screen('voice', 'Voice', 'Speech and voice cloning'),
           screen(
@@ -1064,9 +1075,11 @@ class _KeepStudioState extends State<KeepStudio> with WidgetsBindingObserver {
         ),
         screen('settings', 'Wandering Thoughts'),
         screen('enthusiast-stats', 'Enthusiast stats'),
-        if (f != null) screen('figure.scene', 'After Dark', '', 'after-dark'),
+        if (f != null)
+          screen('figure.after-dark', 'After Dark', '', 'after-dark'),
         screen('models.actor', 'Actor model'),
         screen('models.director', 'Director model'),
+        screen('models.soul', 'Soul model'),
         screen('providers', 'Providers'),
         screen('help', 'Help'),
       ], open: screens['settings']),

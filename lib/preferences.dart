@@ -4,8 +4,6 @@ import 'package:flutter/services.dart'
     show BasicMessageChannel, PlatformException, StringCodec;
 import 'package:material_ui/material_ui.dart';
 import 'appearance.dart';
-import 'editors.dart' show editPrompt;
-import 'recollection.dart' show afterDarkDirection;
 import 'updates.dart';
 
 Widget _settingsSwitch(
@@ -63,32 +61,20 @@ class PreferencesPage extends StatelessWidget {
     }
   }
 
-  // The switch applies immediately. The longer prompt is a draft with Save and
-  // Cancel so partial direction cannot enter a concurrent reply while the owner
-  // is still composing it.
   Future<void> editPreference(BuildContext context, String key) async {
-    final saved = key == 'afterDarkPrompt'
-        ? await editPrompt(
-            context,
-            'After Dark prompt',
-            values[key] ?? afterDarkDirection,
-            minLines: 4,
-            maxLines: 12,
-            restoreDefault: afterDarkDirection,
-          )
-        : await editText<String>(
-            context,
-            'Reply language',
-            values[key] ?? '',
-            (v) => v.trim(),
-            label: 'Language name',
-            identifier: 'keep.settings.replyLanguage',
-            hint: 'Automatic',
-            minLines: 1,
-            maxLines: 1,
-            barrierDismissible: false,
-            extra: {'Use Automatic': ''},
-          );
+    final saved = await editText<String>(
+      context,
+      'Reply language',
+      values[key] ?? '',
+      (v) => v.trim(),
+      label: 'Language name',
+      identifier: 'keep.settings.replyLanguage',
+      hint: 'Automatic',
+      minLines: 1,
+      maxLines: 1,
+      barrierDismissible: false,
+      extra: {'Use Automatic': ''},
+    );
     if (saved != null && context.mounted) await change(context, key, saved);
   }
 
@@ -208,11 +194,8 @@ class PreferencesPage extends StatelessWidget {
               },
               trailing: const Icon(Icons.edit_outlined),
             ),
-            actionRow(
-              'After Dark prompt',
-              () => editPreference(context, 'afterDarkPrompt'),
-              trailing: const Icon(Icons.edit_outlined),
-            ),
+            if (screens.containsKey('figure.after-dark'))
+              link('figure.after-dark', 'After Dark'),
           ]),
           group('Wandering Thoughts', [
             toggle(
@@ -229,6 +212,7 @@ class PreferencesPage extends StatelessWidget {
           group('Models & providers', [
             link('models.actor', 'Actor model'),
             link('models.director', 'Director model'),
+            link('models.soul', 'Soul model'),
             link('providers', 'Providers'),
           ]),
           if (screens.containsKey('voice'))

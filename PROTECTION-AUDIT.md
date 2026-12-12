@@ -12,6 +12,8 @@ A device-local vault, encrypted content backup, synced vault and editable Figure
 | Transcript, branch ancestry/head, diaries, memories, omissions, recollection, attachments, thought assets and coverage | Yes | Yes (portable records, head and era projections) | No. The one exception is the [readable transcript](#readable-transcript-in-an-editable-figure) the owner switches on for a single export |
 | Figure voice reference sample, saved crop variants, weather place | Yes | Yes | No (original editable album artwork only) |
 | Shared user profile, per-Figure After Dark, birthday-sharing and Real date and time switches | Yes | Yes | No |
+| Per-Figure After Dark fields (the owner’s own words about that Figure) | Yes | Yes | Yes, when a field holds text |
+| Compiled Figure from the Soul Engine | Yes | Yes | No |
 | Declared date of birth and local preferences | Yes, in the encrypted preferences projection (subject to model-preference filtering) | No, except the explicit preference allowlist below | No |
 | Provider ID and active model settings | Yes, valid portable references | Yes, valid portable references | Explicit portable overrides only |
 | Private endpoint/model choice | Redacted; see next section | Redacted; preserve recipient-local choice | Actor metadata only; local Director omitted |
@@ -23,7 +25,11 @@ A device-local vault, encrypted content backup, synced vault and editable Figure
 | Router session IDs, device identity, sync membership, recovery material and ledger witnesses | No | Not user-record projections; membership/history handled by the protocol | No |
 | Last Request wire bodies and Enthusiast stats | No | No | No |
 
-The backup includes a broader preferences projection than sync. A setting that is local *for replication* is not necessarily excluded from a password-encrypted backup. The sync allowlist contains explicit palette, top-portrait fit, After Dark direction, reply language, the legacy display-only wandering preference, quiet-hour times and curated Actor/Director lists. Missing rows inherit the current default and do not publish it. Device geometry, birthdate, per-device speech/dictation settings, cached offering controls and paths are not synced.
+The backup includes a broader preferences projection than sync. A setting that is local *for replication* is not necessarily excluded from a password-encrypted backup. The sync allowlist contains explicit palette, top-portrait fit, reply language, the legacy display-only wandering preference, quiet-hour times and curated Actor/Director lists. Missing rows inherit the current default and do not publish it. Device geometry, birthdate, per-device speech/dictation settings, cached offering controls and paths are not synced.
+
+Schema 24 gives each Figure five After Dark text fields in the owner’s words. They are authored Figure text: they travel with the Figure through Barghest and encrypted vault backups, and an editable Figure file carries each field that holds text, under its own After Dark heading where the owner can read and remove it before sharing the file. The switch itself still stays out of the file. A Figure’s Actor receives the fields only while that Figure’s After Dark switch is on.
+
+The Soul model is a third model role with its own selection table, replicated and backed up exactly as the Director’s. It is called only when the owner presses Compile in Soul Engine. That one request carries the Figure’s name, sex, authored identity and voice fields, who knows what, the owner’s profile name, pet name and pronouns, and, with After Dark on, that Figure’s After Dark fields. It does not carry the scene, lore, transcript, memories, diary, or what the owner shared about themself. The answer is stored as a Figure asset of kind `Soul compile`, one for After Dark on and one for off: it replicates and is backed up with the Figure, is deleted with the Figure, and is left out of editable Figure files and What If rooms.
 
 Sources: [vault projections](lib/vault.dart), [backup](lib/backup.dart), [sync allowlist](lib/sync.dart), [Figure ZIP](lib/figure_file.dart).
 

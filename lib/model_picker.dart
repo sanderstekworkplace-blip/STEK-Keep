@@ -114,7 +114,7 @@ class _ProvidersState extends State<ProvidersDialog>
   }
 
   late final selections = widget.vault.db.getAll(
-    """SELECT COALESCE(f.name,'Every Figure') || ' · ' || r.role AS label,r.endpoint,r.model,r.pin FROM (SELECT id,endpoint,model,pin,'Actor' role FROM routes UNION ALL SELECT id,endpoint,model,pin,'Director' FROM directors) r LEFT JOIN figures f ON r.id=f.id WHERE r.model IS NOT NULL ORDER BY label""",
+    """SELECT COALESCE(f.name,'Every Figure') || ' · ' || r.role AS label,r.endpoint,r.model,r.pin FROM (SELECT id,endpoint,model,pin,'Actor' role FROM routes UNION ALL SELECT id,endpoint,model,pin,'Director' FROM directors UNION ALL SELECT id,endpoint,model,pin,'Soul' FROM souls) r LEFT JOIN figures f ON r.id=f.id WHERE r.model IS NOT NULL ORDER BY label""",
   );
   @override
   Widget build(BuildContext context) => AlertDialog(
@@ -529,28 +529,28 @@ class _ProviderEditorState extends State<_ProviderEditor>
 // Ordering is editorial data keyed by provider and role. An owner can save an
 // empty list. Only a missing preference inherits the shipped list, and
 // refreshing the live catalog never rewrites either list.
-String _recommendationKey(String provider, bool director) =>
-    'recommend.${director ? 'Director' : 'Actor'}.$provider';
+String _recommendationKey(String provider, ModelRole role) =>
+    'recommend.${role.label}.$provider';
 
 Stream<List<String>> recommendations(
   Vault vault,
   String provider,
-  bool director,
+  ModelRole role,
 ) => vault.db
     .watch(
       'SELECT value FROM preferences WHERE key=?',
-      parameters: [_recommendationKey(provider, director)],
+      parameters: [_recommendationKey(provider, role)],
     )
     .asyncMap((rows) async {
       final saved = rows.firstOrNull?['value'] as String?;
       if (saved != null) return const LineSplitter().convert(saved);
-      final role = director ? 'Director' : 'Actor';
       final data = await rootBundle.loadString(
         'assets/model-recommendations.tsv',
       );
       return [
         for (final line in const LineSplitter().convert(data))
-          if (line.startsWith('$role\t$provider\t')) line.split('\t').last,
+          if (line.startsWith('${role.label}\t$provider\t'))
+            line.split('\t').last,
       ];
     });
 
@@ -585,22 +585,19 @@ class _Catalog {
 class ModelPicker extends StatefulWidget {
   final ProviderAccount account;
   final Vault vault;
-  final bool director;
-  const ModelPicker(this.account, this.vault, this.director, {super.key});
+  final ModelRole role;
+  const ModelPicker(this.account, this.vault, this.role, {super.key});
   @override
   State<ModelPicker> createState() => _PickerState();
 }
 
 class _PickerState extends State<ModelPicker> {
   late var catalog = loadCatalog();
-  late final key = _recommendationKey(
-    widget.account.config.id,
-    widget.director,
-  );
+  late final key = _recommendationKey(widget.account.config.id, widget.role);
   late final preferred = recommendations(
     widget.vault,
     widget.account.config.id,
-    widget.director,
+    widget.role,
   );
 
   // An account limited to permissive hosts lists only what those hosts serve.
@@ -609,7 +606,11 @@ class _PickerState extends State<ModelPicker> {
       if (widget.account.offers(m.id)) m,
   ]);
 
-  String get listName => widget.director ? 'Studious Several' : 'Fabulous Five';
+  String get listName => switch (widget.role) {
+    ModelRole.actor => 'Fabulous Five',
+    ModelRole.director => 'Studious Several',
+    ModelRole.soul => 'Soul Shortlist',
+  };
   Future<void> editList(List<String> selections) async {
     final draft = await editText(
       context,

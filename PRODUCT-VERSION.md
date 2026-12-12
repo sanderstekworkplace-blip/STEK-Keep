@@ -1,6 +1,20 @@
-# Keep — RC 1.0.19
+# Keep — RC 1.0.20
 
 ## Changes
+
+- **After Dark belongs to each Figure.** The Figure editor has an **After Dark** tab with the switch and five text fields: what you love about this Figure’s body, what you want the two of you to do, who runs it, kinks and dynamic, looks and dirty talk. Write them in your own words. Each Figure keeps its own answers and any field can stay empty. The single After Dark prompt in Settings is gone, and this version deletes its saved text when it opens your vault. Copy anything you want from it into a Figure’s fields before you update.
+
+- **After Dark is written for the two of you.** Keep reads your pronouns from your profile and the Figure’s sex from its editor and writes the direction for a man with a woman, a man with a man, a woman with a woman or a woman with a man. With either one missing it names no bodies. The Figure starts it whatever you were talking about, and takes a hint when you want something else.
+
+- **The Soul model and the Soul Engine.** A third model sits under Actor and Director in **Models & providers**, shared or per Figure. In **Figure editor → Soul Engine**, press **Compile** and the Soul model reads the Figure as you wrote it and writes it out for the Actor in the Figure’s own voice, with sample replies. The Actor then reads that text in place of your identity and voice fields. Your fields stay as you wrote them. Nothing compiles unless you press Compile; after you edit the Figure the page says the compiled text is older than your edit, and it stays in use until you compile again or remove it. Choose **Light** when the Actor is a small local model. A compile is one request of several thousand words, so give the Soul model a large output allowance (a new selection starts at 16,000 tokens). What If rooms do not use the compiled Figure, and it is not in an exported Figure card.
+
+- **A short list ends every Actor prompt.** How long to write, plain prose, the Figure’s own tone, and what belongs between asterisks. The Prose section remains only in What If rooms.
+
+**The vault changes.** This version upgrades the vault when it first opens it, and a backup it saves cannot be opened by RC 1.0.19 or earlier. Update every paired device before you use any of them: RC 1.0.19 and earlier do not know the After Dark fields or the Soul model.
+
+**Ubuntu Wayland.** The release includes an amd64 Debian package for Ubuntu 24.04. [Linux install and build guide](docs/ubuntu-wayland.md).
+
+## RC 1.0.19
 
 - **A provider file can describe a router.** A router is a service that passes your request on to other companies' servers. A version 3 provider file can list, for each model, the serving hosts a request may name. Keep then names those hosts on every request and sends to no other, with no move to another host and zero retention required. A new router, a new model or a new host is a file to import, not a new Keep. **Settings → Models & providers → Providers → Export Provider Template** gives the version 3 template.
 

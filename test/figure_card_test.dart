@@ -50,7 +50,14 @@ void main() {
     for (final value in _awkward) {
       final text = _fieldsWith(value)..['name'] = 'Iris';
       final card = readFigureCard(writeFigureCard(FigureCard(text, [], {})));
-      expect(card.text, {...text, 'replyRules': ''}, reason: value);
+      // An empty After Dark field is left out of the card and reads as unset.
+      expect(
+        card.text,
+        {...text, 'replyRules': ''}..removeWhere(
+          (key, text) => afterDarkColumns.contains(key) && text.isEmpty,
+        ),
+        reason: value,
+      );
     }
   });
 
@@ -62,7 +69,17 @@ void main() {
       r'^([A-Za-z]+):',
       multiLine: true,
     ).allMatches(written).map((m) => m[1]!).toSet();
-    expect(keys, {...fields, 'format', 'photos'});
+    // A card with no After Dark text has no After Dark part, so a Keep from
+    // before those fields existed still opens it.
+    expect(keys, {...fields, 'format', 'photos'}..removeAll(afterDarkColumns));
+    expect(written, isNot(contains('After Dark')));
+    final filled = writeFigureCard(
+      FigureCard({'darkBody': 'Long legs.'}, [], {}),
+    );
+    expect(filled, contains('# === After Dark ===\n'));
+    expect(filled, contains('darkBody: '));
+    expect(filled, isNot(contains('darkActs')));
+    expect(readFigureCard(filled).text['darkBody'], 'Long legs.');
   });
 
   test('paragraphs are written as paragraphs, not escapes', () {

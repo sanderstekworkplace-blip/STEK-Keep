@@ -16,7 +16,7 @@ import 'vault.dart';
 //   name, sex, soul and each authored text field: text
 //   replyRules: text in the editor's form, one "match / choice, choice" a line
 //   photos: list of {file, kind, name, portrait}; file names an entry in the ZIP
-//   route, director: {model, endpoint, pin, effort, budget, capacity, temperature}
+//   route, director, soulModel: {model, endpoint, pin, effort, budget, capacity, temperature}
 const figureCardName = 'Keep Figure.yaml';
 const legacyFigureCardName = 'Keep Figure.json';
 const figureCardFormat = 1;
@@ -27,7 +27,7 @@ class FigureCard {
   // name, soul and the authored text columns, in the vault's stored form.
   final Map<String, String> text;
   final List<CardPhoto> photos;
-  // 'route' and 'director': ModelSettings fields.
+  // 'route', 'director' and 'soulModel': ModelSettings fields.
   final Map<String, Map<String, Object?>> models;
   // An extra authored identity some older JSON writers carried.
   final String? portrayal;
@@ -51,6 +51,7 @@ const _sections = [
   ),
   ('Voice', ['style', 'voiceExample', 'thoughtVoice', 'replyRules']),
   ('Scene & world', ['scene', 'narration', 'knowledge', 'lore']),
+  ('After Dark', afterDarkColumns),
 ];
 const _extraLabels = {
   'sex': 'Sex for the prompt: "male", "female" or ""',
@@ -61,6 +62,7 @@ const _extraLabels = {
 const _modelLabels = {
   'route': 'Actor (replies) for this Figure',
   'director': 'Director (reflection) for this Figure',
+  'soulModel': 'Soul model (compiles this Figure for the Actor)',
 };
 const _photoKeys = {'file', 'kind', 'name', 'portrait'};
 final _textKeys = {for (final (_, keys) in _sections) ...keys};
@@ -87,7 +89,16 @@ String writeFigureCard(FigureCard card) {
     if (separate) out.writeln();
   }
 
-  for (final (section, keys) in _sections) {
+  for (final (section, all) in _sections) {
+    // An After Dark field is written only when it holds something, so a card
+    // without any still opens in a Keep from before the fields existed.
+    final keys = [
+      for (final key in all)
+        if (!afterDarkColumns.contains(key) ||
+            (card.text[key] ?? '').isNotEmpty)
+          key,
+    ];
+    if (keys.isEmpty) continue;
     gap();
     out.writeln('# ${'=' * 3} $section ${'=' * 3}');
     for (final key in keys) {
@@ -112,7 +123,7 @@ String writeFigureCard(FigureCard card) {
         ..writeln('    portrait: ${p.portrait}');
     }
   }
-  for (final role in ['route', 'director']) {
+  for (final role in _modelLabels.keys) {
     final model = card.models[role];
     if (model == null) continue;
     out
@@ -198,7 +209,7 @@ FigureCard readFigureCard(String source) {
   final top = _map(
     doc,
     'The Figure card',
-    allowed: {'format', 'photos', 'route', 'director', ..._textKeys},
+    allowed: {'format', 'photos', ..._modelLabels.keys, ..._textKeys},
     required: {'format'},
   );
   if (top['format'] case final f
@@ -235,7 +246,7 @@ FigureCard readFigureCard(String source) {
     }
   }
   return FigureCard(text, photos, {
-    for (final role in ['route', 'director'])
+    for (final role in _modelLabels.keys)
       if (top[role] case final node?)
         role: _model(
           _map(
@@ -331,7 +342,7 @@ FigureCard readLegacyFigureCard(Object? doc) {
         ),
     ],
     {
-      for (final role in ['route', 'director'])
+      for (final role in _modelLabels.keys)
         if (keep[role] != null) role: {...keep[role] as Map},
     },
     portrayal: keep['portrayal'] is String ? keep['portrayal'] : null,

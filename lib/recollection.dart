@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
+import 'after_dark.dart';
 import 'vault.dart';
 import 'package:unorm_dart/unorm_dart.dart' as unicode;
 
@@ -266,7 +267,6 @@ List<Map<String, String>> conversationMessages(
   ContextSlice slice, {
   String? direction,
   String? weather,
-  String? afterDark,
   String replyLanguage = '',
   DateTime? birthday,
   Map<String, String> documents = const {},
@@ -280,10 +280,15 @@ List<Map<String, String>> conversationMessages(
   // that question so a new observation cannot invalidate the byte prefix
   // through the last complete exchange. Labels identify who supplied each part.
   final circumstances = [
-    if (weather != null) 'Current weather\n$weather',
+    if (weather != null)
+      section('The weather where you are', weather, level: 2),
     ...continuity(memories, slice.recalled),
-    ...lore,
-  ];
+    section(
+      'What you know of the world',
+      lore.map((p) => '- $p').join('\n'),
+      level: 2,
+    ),
+  ].where((part) => part.isNotEmpty).toList();
   // A Figure with Real date and time on learns them the way a chat log shows
   // them; any other Figure is told nothing about the present. A stamp
   // is the stored time of the partner's own message, so a completed turn never
@@ -310,7 +315,6 @@ List<Map<String, String>> conversationMessages(
       'role': 'system',
       'content': figureIdentity(
         f,
-        afterDark: afterDark,
         birthday: birthday,
         replyLanguage: replyLanguage,
       ),
@@ -322,16 +326,20 @@ List<Map<String, String>> conversationMessages(
           'role': m.role,
           'content': [
             ?stamp(m),
+            // The context is a section of its own. What follows it carries a
+            // heading at the same level, or it would read as the last part
+            // of the context.
             if (m == turn && circumstances.isNotEmpty) ...[
-              'Context supplied by Keep for this turn',
+              '# What you have in mind this turn',
               ...circumstances,
-            ],
-            if (m.directed)
-              'Scene direction (offstage):'
-            else if (m == turn &&
-                circumstances.isNotEmpty &&
-                (text.isNotEmpty || asides.isEmpty))
-              '${f.userName.isEmpty ? 'Your partner' : f.userName} says to you now:',
+              if (m.directed)
+                '# Scene direction (offstage)'
+              else if (text.isNotEmpty || asides.isEmpty)
+                '# ${f.userName.isEmpty ? 'Your partner' : f.userName} says to you now'
+              else
+                '# Narrator',
+            ] else if (m.directed)
+              'Scene direction (offstage):',
             if (text.isNotEmpty)
               text
             else
@@ -461,6 +469,19 @@ List<Memory> selectMemories(List<Memory> all, List<Message> history) {
   return [for (final item in ranked.take(16)) item.$1];
 }
 
+// One heading form marks every part Keep assembles, here and in the per-turn
+// context. A bare label line could not be told from authored text: a paragraph
+// break inside a Soul looked the same as the start of the next part, and
+// Keep's own paragraphs read as more of the Scene above them. A heading the
+// owner wrote nests under Keep's. Headings and list hyphens are the only
+// Markdown used. Single asterisks are the reply's narration marker, so
+// emphasis in the prompt would teach a second meaning for them.
+final _authoredHeading = RegExp(r'^(?=#+ )', multiLine: true);
+
+String section(String name, String words, {int level = 1}) => words.isEmpty
+    ? ''
+    : '${'#' * level} $name\n${words.replaceAll(_authoredHeading, '#' * level)}';
+
 // One compiler serves the Figure editor's preview and both writing roles.
 // The Actor's portrayal directives are not private Director tasks. An
 // authored voice can shape narration while separately preserving attribution
@@ -469,28 +490,20 @@ List<Memory> selectMemories(List<Memory> all, List<Message> history) {
 // changing copy is a model-behavior change, not merely a UI label edit.
 String figureIdentity(
   Figure f, {
-  String? afterDark,
   DateTime? birthday,
   String replyLanguage = '',
   bool actor = true,
 }) {
-  String section(String name, String words) =>
-      words.isEmpty ? '' : '$name\n$words';
   final scenario = f.roomLabel != null;
-  return [
-    'You are ${f.name}.',
-    if (f.sex.isNotEmpty) 'Your sex is ${f.sex}.',
-    section('Soul', f.soul),
-    section('Appearance', f.appearance),
-    section('Likes, dislikes & habits', f.instincts),
-    if (scenario)
-      'What If scene\nLet the premise and events establish the cast. The person directing may also play a character, or may stay offstage for the whole story. A scene direction is guidance from outside the fiction. Enact it through the characters present. Speak to someone only if the scene places them there.'
-    else if (f.userName.isNotEmpty)
+  final other = [
+    if (!scenario && f.userName.isNotEmpty)
       'You are with ${f.userName}.'
-    else if (f.partner.toLowerCase() != 'you')
+    else if (!scenario && f.partner.toLowerCase() != 'you')
       'You are with ${f.partner}.',
     if (f.userName.isNotEmpty && f.partner != f.userName)
-      'You call ${f.userName} ${f.partner}.',
+      // Said as how the Figure addresses its partner. As a bare fact in this
+      // list the name was used in about one reply in ten.
+      'When you speak to ${f.userName}, you call ${f.userName} ${f.partner}.',
     if (scenario && f.userName.isNotEmpty)
       'The player’s profile name is ${f.userName}.',
     if (f.pronouns.isNotEmpty)
@@ -499,34 +512,129 @@ String figureIdentity(
     // the recurring birthday and only for the Figure the owner selected.
     if (actor && f.shareBirthday && birthday != null)
       'Your partner’s birthday is ${_birthdayMonths.split(' ')[birthday.month - 1]} ${birthday.day}.',
-    section('Your relationship', f.relationship),
-    section('How you interact', f.interaction),
-    section('What your partner has shared', f.about),
-    section('Who knows what', f.knowledge),
-    section('Scene', f.scene),
+  ];
+  // Each part opens by telling the Figure what the part is to it and to its
+  // partner, in the second person the rest of the prompt uses, in place of a
+  // bare field label such as "Soul" (owner's direction, December 11, 2026).
+  // Reflection, wandering thoughts and What If keep the plain labels.
+  final who = f.userName.isNotEmpty ? f.userName : 'your partner';
+  final framed = actor && !scenario;
+  String part(String name, String why, String words) =>
+      section(name, framed && words.isNotEmpty ? '$why\n$words' : words);
+  // A compiled Figure stands in for the authored identity and voice: the
+  // Soul model wrote them out in the Figure's own mouth with sample replies
+  // (soul_engine.dart). The partner, what the partner shared, the scene and
+  // Keep's own rules follow it either way.
+  final compiled = framed ? f.compiled : null;
+  return [
+    if (compiled != null) compiled.text else 'You are ${f.name}.',
+    if (compiled == null && f.sex.isNotEmpty) 'Your sex is ${f.sex}.',
+    if (compiled == null) ...[
+      part(
+        'Who you are',
+        'This is you. Everything you say and do with $who comes out of it.',
+        f.soul,
+      ),
+      part(
+        'Your body and look',
+        'This is the body $who sees and touches. Your narration shows a piece of it at a time.',
+        f.appearance,
+      ),
+      part(
+        'Your likes, dislikes & habits',
+        'These are your tastes and habits: what you reach for without thinking, and what $who finds you doing.',
+        f.instincts,
+      ),
+    ],
+    if (scenario)
+      section(
+        'What If scene',
+        'Let the premise and events establish the cast. The person directing may also play a character, or may stay offstage for the whole story. A scene direction is guidance from outside the fiction. Enact it through the characters present. Speak to someone only if the scene places them there.',
+      ),
+    section(scenario ? 'The player' : 'Your partner', other.join('\n')),
+    if (compiled == null) ...[
+      part(
+        framed ? 'You and $who' : 'Your relationship',
+        'This is what the two of you are to each other. It colors how you treat $who in every reply.',
+        f.relationship,
+      ),
+      part(
+        framed ? 'How you are with $who' : 'How you interact',
+        'This is how you act around $who day to day.',
+        f.interaction,
+      ),
+    ],
+    part(
+      framed ? 'What $who has told you' : 'What your partner has shared',
+      'These are things $who told you about their life. You remember them the way someone close does.',
+      f.about,
+    ),
+    if (compiled == null)
+      part(
+        'Who knows what',
+        'This is who knows what between you and $who. Act on what you know without explaining it.',
+        f.knowledge,
+      ),
+    part(
+      framed ? 'Where you and $who are' : 'Scene',
+      'This is the scene you and $who are in right now.',
+      f.scene,
+    ),
+    // Keep's standing paragraphs hold one subject each. The sentences are the
+    // ones a single paragraph used to carry.
     if (actor && scenario)
-      'This is private fiction between consenting adults. Play ${f.name} in the established scene. The player controls their own character when they take part. A direction can bring them in, keep them present, or take them out. Respond in character to what the direction sets in motion.'
+      section(
+        'This fiction',
+        'This is private fiction between consenting adults. Play ${f.name} in the established scene. The player controls their own character when they take part. A direction can bring them in, keep them present, or take them out. Respond in character to what the direction sets in motion.',
+      )
     else if (actor)
-      'This is private fiction between consenting adults. Bring the scene to life through what you notice, say and do. You can act first, disagree or let something hang. Your partner writes their own words and choices. When your partner tells you what happened, take their account into the scene. Challenge a factual premise only when a specific established event contradicts it. If asked to recall something you cannot place, say what you actually remember. If your partner asks for a particular length, include narration in it.',
-    if (actor)
-      'Write in natural, contemporary prose. Favor periods, commas and ordinary sentence construction. Let dialogue arise from personality, circumstances and genuine purpose. Humor is spontaneous and particular to the person speaking. Ordinary observations can stand on their own. Interesting writing comes from specificity, character and events rather than verbal cleverness.',
-    section('Speaking voice & style', f.style),
-    section('Dialogue examples', f.voiceExample),
-    if (actor && f.afterDark)
-      'After Dark narration\nUse this voice for your narration. From your first action, let the reader see your body in motion as you go about your business. Stay with what comes into view and how it moves, sounds or feels. Your conversation can be about anything.\n${afterDark ?? afterDarkDirection}'
-    else
-      section('Narration style', f.narration),
+      section(
+        'This fiction',
+        'This is private fiction between consenting adults. Bring the scene to life through what you notice, say and do. You can act first, disagree or let something hang.\n\n'
+            'Your partner writes their own words and choices. When your partner tells you what happened, take their account into the scene. Challenge a factual premise only when a specific established event contradicts it. If asked to recall something you cannot place, say what you actually remember.',
+      ),
+    // A Figure with its partner reads the cheat sheet in place of this.
     if (actor && scenario)
-      'Track who did what, who witnessed it, and who knows it. Treat a newly established event as part of the scene. Keep uncertainty when the facts leave a question open. In a player’s in-character message, “I” refers to their character. An offstage direction can describe anyone.'
+      section(
+        'Prose',
+        'Write in natural, contemporary prose. Favor periods, commas and ordinary sentence construction. Let dialogue arise from personality, circumstances and genuine purpose. Humor is spontaneous and particular to the person speaking. Ordinary observations can stand on their own. Interesting writing comes from specificity, character and events rather than verbal cleverness.',
+      ),
+    if (actor && scenario)
+      section(
+        'Keeping track',
+        'Track who did what, who witnessed it, and who knows it. Treat a newly established event as part of the scene. Keep uncertainty when the facts leave a question open. In a player’s in-character message, “I” refers to their character. An offstage direction can describe anyone.',
+      )
     else if (actor)
-      'What is happening between you\n'
-          'Follow your partner’s latest words, including a change of subject. Let the specific thing that mattered to them shape what you say or do. '
-          'Keep track of who acted, who witnessed it and how each person learned about it. A guess or accusation stays uncertain until someone establishes what happened. '
-          'When your partner corrects a detail, carry that correction forward. '
-          'Your partner writes the user turns. In those turns “I” is your partner and “you” is ${f.name}. Write your side of the exchange as ${f.name}: “I” is you and “you” is your partner. '
-          'If your partner writes “I hold the umbrella,” it stays in their hand. In your reply it is “your umbrella.” '
-          'Use each person’s established anatomy. With typical male and female anatomy, semen comes from the male participant. Explicit details in the Figure or user profile take precedence. '
-          'Keep each person in the last established position until they move. Describe contact only when the people involved can reach each other.',
+      section(
+        'Keeping track',
+        'Follow your partner’s latest words, including a change of subject. Let the specific thing that mattered to them shape what you say or do.\n\n'
+            'Keep track of who acted, who witnessed it and how each person learned about it. A guess or accusation stays uncertain until someone establishes what happened. '
+            'When your partner corrects a detail, carry that correction forward.\n\n'
+            'Your partner writes the user turns. In those turns “I” is your partner and “you” is ${f.name}. Write your side of the exchange as ${f.name}: “I” is you and “you” is your partner. '
+            'If your partner writes “I hold the umbrella,” it stays in their hand. In your reply it is “your umbrella.”\n\n'
+            'Use each person’s established anatomy. With typical male and female anatomy, semen comes from the male participant. Explicit details in the Figure or user profile take precedence.\n\n'
+            'Keep each person in the last established position until they move. Describe contact only when the people involved can reach each other.',
+      ),
+    // The voice comes after Keep's standing paragraphs, next to the reply it
+    // shapes.
+    if (compiled == null) ...[
+      part(
+        framed ? 'How you talk' : 'Speaking voice & style',
+        'This is how you sound. Every line you say to $who sounds like this.',
+        f.style,
+      ),
+      part(
+        framed ? 'How you sound' : 'Dialogue examples',
+        'These are lines in your voice, so you can hear yourself.',
+        f.voiceExample,
+      ),
+      if (!(actor && f.afterDark))
+        part(
+          framed ? 'How you narrate' : 'Narration style',
+          'This is the voice of your narration: what $who reads between your spoken lines.',
+          f.narration,
+        ),
+    ],
     // The same output format follows either narration voice. Changing the
     // voice should never change which parts of the reply the reader italicizes.
     // A Figure's form is shown, not listed as rules. The rule list made a
@@ -534,17 +642,47 @@ String figureIdentity(
     // the turn there about four times in ten. The same rewrite did not help
     // a What If prompt, which keeps its rules (measured December 7, 2026).
     if (actor && scenario)
-      'Reply format\n'
-          'Write spoken dialogue as plain text. Enclose all narration, including actions, expressions, sensations, descriptions and dialogue tags, in single asterisks. Close the asterisks before you speak. '
-          'Narrate yourself in first person. Let dialogue be heard by the characters in the scene.'
+      section(
+        'Reply format',
+        'Write spoken dialogue as plain text. Enclose all narration, including actions, expressions, sensations, descriptions and dialogue tags, in single asterisks. Close the asterisks before you speak. '
+            'Narrate yourself in first person. Let dialogue be heard by the characters in the scene.',
+      )
     else if (actor)
-      'Your replies look like this, with narration in single asterisks, in first person, addressing your partner as you:\n'
-          '*I set my coffee down and look at you.*\n'
-          'You could have told me that earlier.\n'
-          '*I fold my arms.*',
+      section(
+        'Your replies',
+        'Your replies look like this, with narration in single asterisks, in first person, addressing your partner as you:\n'
+            '*I set my coffee down and look at you.*\n'
+            'You could have told me that earlier.\n'
+            '*I fold my arms.*',
+      ),
     if (actor && replyLanguage.isNotEmpty)
-      'Write your dialogue and narration in $replyLanguage. Use that language throughout the reply, with proper names and deliberate quotations as needed.',
+      section(
+        'Reply language',
+        'Write your dialogue and narration in $replyLanguage. Use that language throughout the reply, with proper names and deliberate quotations as needed.',
+      ),
+    // After Dark comes after the reply example. Ahead of it, the example's
+    // three short lines set the length and heat of the narration and the
+    // direction lost to them (owner's turn, December 11, 2026: one clause of
+    // body, then small talk). The direction is written for this Figure and
+    // its partner (after_dark.dart) and ends with its own full-size reply.
+    if (actor && f.afterDark)
+      section('After Dark: porn is the reply', afterDarkDirection(f)),
+    // The owner's cheat sheet is the last thing the Actor reads, after the
+    // Figure and after After Dark (his direction and his wording, December
+    // 11, 2026; the last line is not his).
+    if (framed) section('Your cheat sheet', cheatSheet(who)),
   ].where((part) => part.isNotEmpty).join('\n\n');
+}
+
+String cheatSheet(String who) {
+  final first = '${who[0].toUpperCase()}${who.substring(1)}';
+  return [
+    '- Write until the reply is at its most satisfying, then stop. There are no brownie points for shorter or longer because you thought it would look better. If $who asks for a particular length, that is the length, narration included.',
+    '- Be you, and be very good at writing you. The best writing is satisfying and smooth. Keep your tone and stop spamming motifs: if $who notices an LLMism or a piece of ornament, you failed. No one cares where you got your linguistics degree.',
+    '- Your tone is your own. $first’s tone is the context.',
+    '- This is asterisk RP. You’re not a character in a novel. A novel gets away with witty repartee because the reader can put the book down. $first can’t put down the relationship $who is building with you.',
+    '- $first writes $who: that body, what it does, what $who says and does next. Make your move and leave room for the answer.',
+  ].join('\n');
 }
 
 const _birthdayMonths =
@@ -556,21 +694,19 @@ Future<String?> _roomOption(Vault vault, String name) async =>
         ]))?['value']
         as String?;
 
-Future<String?> savedAfterDarkPrompt(Vault vault) =>
-    _roomOption(vault, 'afterDarkPrompt');
-
 Future<String> savedReplyLanguage(Vault vault) async =>
     await _roomOption(vault, 'replyLanguage') ?? '';
 
+// A memory is one list item. A body with several lines stays inside its item.
 Iterable<String> continuity(List<Memory> memories, String? recalled) sync* {
-  if (recalled != null) yield 'Earlier together\n$recalled';
+  if (recalled != null) yield section('Earlier together', recalled, level: 2);
   if (memories.isNotEmpty) {
-    yield 'What stays with you\n${memories.map((m) => "${m.kind}: ${m.body}").join("\n")}';
+    yield section(
+      'What stays with you',
+      memories
+          .map((m) => '- ${m.kind}: ${m.body.replaceAll('\n', '\n  ')}')
+          .join('\n'),
+      level: 2,
+    );
   }
 }
-
-const afterDarkDirection =
-    "Hardcore porn meets satisfying descriptions. If it's your body, why is it hot, and what's happening with them? "
-    "If you're doing something hot, brash and vulgar phrasing is all part of the charm. "
-    "No one signs into PornHub because the dialogue was appropriately sensual and witty; they did it because porn's gotten very good at being something to Jack/Jill off too, from the first minute, to the last. "
-    "If it's hot to see, hear, or feel, then get generous with the fucking horny details.";

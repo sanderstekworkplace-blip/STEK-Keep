@@ -1,4 +1,4 @@
-Keep for web research — RC 1.0.19, build 2082 (Windows x64 and Android arm64)
+Keep for web research — RC 1.0.20, build 2083 (Windows x64 and Android arm64)
 
 Attach this file to a fresh chat with the research question, a relevant source excerpt or a redacted Last Request receipt. It gives a researcher current product context without access to the repository or earlier conversations.
 

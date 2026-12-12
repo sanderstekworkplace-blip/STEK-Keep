@@ -168,10 +168,13 @@ Future<Uint8List> encodeFigure(
         portrait: row['id'] == f.portrait,
       ));
     }
-    final director = await tx.getOptional(
-      'SELECT * FROM directors WHERE id=? AND model IS NOT NULL',
-      [f.id],
-    );
+    final overrides = {
+      for (final role in [ModelRole.director, ModelRole.soul])
+        role.card: await tx.getOptional(
+          'SELECT * FROM ${role.table} WHERE id=? AND model IS NOT NULL',
+          [f.id],
+        ),
+    };
     final card = utf8.encode(
       writeFigureCard(
         FigureCard(
@@ -185,8 +188,9 @@ Future<Uint8List> encodeFigure(
               'route': isProviderRef(f.route.endpoint)
                   ? f.route.fields
                   : {...f.route.fields, ...privateConnection},
-            if (director != null && isProviderRef(director['endpoint']))
-              'director': ModelSettings.from(director).fields,
+            for (final MapEntry(key: role, value: row) in overrides.entries)
+              if (row != null && isProviderRef(row['endpoint']))
+                role: ModelSettings.from(row).fields,
           },
         ),
       ),
@@ -293,7 +297,11 @@ class EditableFigure {
     final id = randomId();
     await Figure.insertFields(tx, {...fields, 'id': id, 'name': name});
     for (final entry in models.entries) {
-      await entry.value.save(tx, id, director: entry.key == 'director');
+      await entry.value.save(
+        tx,
+        id,
+        role: ModelRole.values.firstWhere((r) => r.card == entry.key),
+      );
     }
     for (final asset in assets) {
       final assetId = randomId();
@@ -394,7 +402,7 @@ EditableFigure _readCard(String path) {
         when text.isNotEmpty && text != soul) {
       retain('portrayal', text);
     }
-    for (final role in ['route', 'director']) {
+    for (final role in [for (final r in ModelRole.values) r.card]) {
       if (parsed.models[role] == null) continue;
       final model = ModelSettings.from(parsed.models[role]);
       if (model.endpoint.isEmpty) {

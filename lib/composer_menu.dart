@@ -90,6 +90,11 @@ class ComposerMenu extends StatelessWidget {
             Icons.movie_outlined,
             screens['figure.director'],
           ),
+          KeepMenuAction(
+            'Soul model',
+            Icons.auto_awesome_outlined,
+            screens['figure.soul'],
+          ),
         ]),
         KeepMenuAction('Room tools', Icons.more_horiz, screens['tools']),
       ],

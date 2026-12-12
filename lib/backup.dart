@@ -36,11 +36,15 @@ Future<void> _copyTables(
 }) async {
   final from = exporting ? 'main' : 'archive';
   final to = exporting ? 'archive' : 'main';
+  // Archive 23 is the first to carry the Soul model's selections. An earlier
+  // archive has no such table and restores with none chosen.
+  final carriesSoul = archiveVersion >= 23;
   // Validate distinct route references inside the copy transaction. Media and
   // conversations still move entirely inside SQLCipher.
   final refs = await t.getAll(
     """SELECT endpoint COLLATE BINARY AS endpoint FROM $from.routes UNION
     SELECT endpoint COLLATE BINARY AS endpoint FROM $from.directors UNION
+    ${carriesSoul ? 'SELECT endpoint COLLATE BINARY AS endpoint FROM $from.souls UNION' : ''}
     SELECT CASE WHEN json_valid(value) THEN json_extract(value,'\$.endpoint') END
     FROM $from.preferences WHERE key LIKE 'model.%'""",
   );
@@ -50,6 +54,7 @@ Future<void> _copyTables(
   ]);
   const allowed = '(SELECT value FROM json_each(?1))';
   for (final MapEntry(key: table, value: columns) in _archiveTables.entries) {
+    if (table == 'souls' && !carriesSoul) continue;
     final names = columns.join(',');
     // The leading portable column identifies the record or its owning Figure.
     // The archive writer uses CREATE TABLE AS, which drops constraints. Even
@@ -70,11 +75,18 @@ Future<void> _copyTables(
       projection = columns
           .map((c) => c == 'directed' ? '0 AS directed' : c)
           .join(',');
-    } else if (table == 'figures' && archiveVersion < 22) {
+    } else if (table == 'figures' && archiveVersion < 23) {
+      // Fields an earlier archive does not hold restore empty.
       projection = columns
-          .map((c) => c == 'realTime' ? "'' AS realTime" : c)
+          .map(
+            (c) =>
+                c == 'realTime' && archiveVersion < 22 ||
+                    afterDarkColumns.contains(c)
+                ? "'' AS $c"
+                : c,
+          )
           .join(',');
-    } else if (table == 'routes' || table == 'directors') {
+    } else if (ModelRole.values.any((r) => r.table == table)) {
       args.add(providers);
       projection = columns
           .map(
@@ -86,7 +98,7 @@ Future<void> _copyTables(
     } else if (table == 'preferences') {
       args.add(providers);
       where =
-          """WHERE key NOT IN ('room.option.prepareWandering','room.option.checkUpdates') AND (key NOT LIKE 'model.%' OR
+          """WHERE key NOT IN ('room.option.prepareWandering','room.option.checkUpdates','room.option.afterDarkPrompt') AND (key NOT LIKE 'model.%' OR
         CASE WHEN json_valid(value) THEN json_extract(value,'\$.endpoint') IN $allowed
         AND substr(key,instr(key,'["'))=json_array(json_extract(value,'\$.endpoint'),json_extract(value,'\$.model')) END)""";
     }
@@ -110,9 +122,10 @@ Future<void> _copyTables(
 // The application id identifies a portable Keep archive independently of the
 // encrypted live database. Archive 19 had no marker. Archive 20 added it,
 // and archive 21 records which user turns directed a What If scene.
-// Archive 22 carries each Figure's real date and time switch.
+// Archive 22 carries each Figure's real date and time switch. Archive 23
+// carries each Figure's After Dark fields and the Soul model's selections.
 const _archiveId = 0x4b56504b;
-const _archiveVersion = 22;
+const _archiveVersion = 23;
 
 // SQLite owns the encrypted copy at both ends. The write lock spans ATTACH,
 // copy and DETACH because a worker connection's attached database is local to
@@ -271,7 +284,7 @@ Future<void> importVault(Vault empty, File source, String passphrase) async {
     // different restore contract. Accept only what exportVault writes.
     final version = (await t.get('PRAGMA archive.user_version')).values.first;
     final marker = (await t.get('PRAGMA archive.application_id')).values.first;
-    if (!{19, 20, 21, _archiveVersion}.contains(version) ||
+    if (!{19, 20, 21, 22, _archiveVersion}.contains(version) ||
         version != 19 && marker != _archiveId ||
         version == 19 &&
             (marker != 0 ||

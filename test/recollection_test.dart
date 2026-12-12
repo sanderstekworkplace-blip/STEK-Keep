@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keep/native_formats.dart';
 import 'package:keep/recollection.dart';
+import 'package:keep/soul_engine.dart';
 import 'package:keep/vault.dart';
 
 void main() {
@@ -47,7 +49,14 @@ void main() {
         recent: [history.first],
         recalled: 'Earlier scene',
       ), direction: 'A short beat.');
-      expect(retry.last['content'], contains('Scene direction (offstage):'));
+      expect(
+        retry.last['content'],
+        '# What you have in mind this turn\n\n'
+        '## Earlier together\nEarlier scene\n\n'
+        '# Scene direction (offstage)\n\n'
+        'Wait alone. ((The bell rings.))\n\n'
+        'For this reply only: A short beat.',
+      );
       expect(retry.last['content'], isNot(contains('Mira says to you')));
       expect(
         retry.last['content'],
@@ -109,12 +118,22 @@ void main() {
     expect(figure, contains('Your replies look like this'));
     expect(figure, contains('*I set my coffee down and look at you.*'));
     expect(figure, isNot(contains('Reply format')));
+    expect(
+      figure,
+      contains(
+        '# Your replies\n'
+        'Your replies look like this, with narration in single asterisks, in first person, addressing your partner as you:\n'
+        '*I set my coffee down and look at you.*\n'
+        'You could have told me that earlier.\n'
+        '*I fold my arms.*',
+      ),
+    );
     final scene = figureIdentity(
       Figure.fromRow({'name': 'Nell', 'scenarioTitle': 'At the station'}),
     );
     expect(
       scene,
-      contains('Reply format\nWrite spoken dialogue as plain text.'),
+      contains('# Reply format\nWrite spoken dialogue as plain text.'),
     );
     expect(scene, isNot(contains('Your replies look like this')));
     // Reflection and wandering thoughts carry neither.
@@ -124,6 +143,495 @@ void main() {
     );
     expect(director, isNot(contains('Your replies look like this')));
     expect(director, isNot(contains('Reply format')));
+  });
+  test('every part of the Actor prompt starts at a heading', () {
+    final prompt = figureIdentity(
+      Figure.fromRow({
+        'name': 'Nell',
+        'sex': 'female',
+        'soul':
+            'Keeps the signal box.\n\nShe counts trains.\n# Past\nBorn inland.',
+        'userName': 'Mira',
+        'partner': 'Skipper',
+        'pronouns': 'she/her',
+        'scene': 'The platform at dusk.\n\nA kettle is on.',
+        'narration': 'Spare.',
+      }),
+    );
+    final parts = prompt.split('\n\n# ');
+    expect(parts.first, 'You are Nell.\n\nYour sex is female.');
+    expect(
+      [for (final part in parts.skip(1)) part.split('\n').first],
+      [
+        'Who you are',
+        'Your partner',
+        'Where you and Mira are',
+        'This fiction',
+        'Keeping track',
+        'How you narrate',
+        'Your replies',
+        'Your cheat sheet',
+      ],
+    );
+    // Each authored part opens with what it is to the Figure and its partner.
+    // A blank line inside authored text stays inside its part, and a heading
+    // the owner wrote nests under Keep's.
+    expect(
+      parts[1],
+      'Who you are\nThis is you. Everything you say and do with Mira comes out of it.\n'
+      'Keeps the signal box.\n\nShe counts trains.\n## Past\nBorn inland.',
+    );
+    expect(
+      parts[2],
+      'Your partner\nYou are with Mira.\nWhen you speak to Mira, you call Mira Skipper.\nYour partner uses she/her pronouns.',
+    );
+    expect(
+      parts[3],
+      'Where you and Mira are\nThis is the scene you and Mira are in right now.\n'
+      'The platform at dusk.\n\nA kettle is on.',
+    );
+    expect(
+      parts[6],
+      'How you narrate\nThis is the voice of your narration: what Mira reads between your spoken lines.\nSpare.',
+    );
+    // Reflection and wandering thoughts keep the plain labels.
+    expect(
+      figureIdentity(
+        Figure.fromRow({'name': 'Nell', 'soul': 'Keeps the signal box.'}),
+        actor: false,
+      ),
+      'You are Nell.\n\n# Who you are\nKeeps the signal box.',
+    );
+    // The cheat sheet carries what the Prose part used to, and a What If
+    // scene keeps that part.
+    expect(prompt, isNot(contains('# Prose')));
+    expect(
+      parts.last,
+      contains(
+        'If Mira asks for a particular length, that is the length, narration included.',
+      ),
+    );
+    expect(
+      figureIdentity(
+        Figure.fromRow({'name': 'Nell', 'scenarioTitle': 'At the station'}),
+      ),
+      contains('# Prose\nWrite in natural, contemporary prose.'),
+    );
+    // Headings and nothing else: asterisks appear only in the reply example.
+    expect(
+      prompt.substring(0, prompt.indexOf('# Your replies')),
+      isNot(contains('*')),
+    );
+    // A Figure with no partner facts gets no empty heading.
+    expect(
+      figureIdentity(Figure.fromRow({'name': 'Nell'})),
+      isNot(contains('# Your partner')),
+    );
+    final scene = figureIdentity(
+      Figure.fromRow({
+        'name': 'Nell',
+        'userName': 'Mira',
+        'pronouns': 'she/her',
+        'scenarioTitle': 'At the station',
+      }),
+    );
+    expect(
+      scene,
+      contains(
+        '# The player\nThe player’s profile name is Mira.\nThe player uses she/her pronouns.',
+      ),
+    );
+  });
+  test('the cheat sheet is the last thing the Actor reads', () {
+    final prompt = figureIdentity(
+      Figure.fromRow({'name': 'Nell', 'userName': 'Mira', 'afterDark': 'on'}),
+    );
+    expect(
+      prompt,
+      endsWith(
+        '- Mira writes Mira: that body, what it does, what Mira says and does next. Make your move and leave room for the answer.',
+      ),
+    );
+    expect(
+      prompt.indexOf('# After Dark: porn is the reply'),
+      lessThan(prompt.indexOf('# Your cheat sheet')),
+    );
+    // A Figure with no named partner still reads as a sentence.
+    expect(
+      figureIdentity(Figure.fromRow({'name': 'Nell'})),
+      contains(
+        '- Your tone is your own. Your partner’s tone is the context.\n',
+      ),
+    );
+    // Reflection, wandering thoughts and What If do not carry it.
+    expect(
+      figureIdentity(Figure.fromRow({'name': 'Nell'}), actor: false),
+      isNot(contains('cheat sheet')),
+    );
+    expect(
+      figureIdentity(
+        Figure.fromRow({'name': 'Nell', 'scenarioTitle': 'At the station'}),
+      ),
+      isNot(contains('cheat sheet')),
+    );
+  });
+  test('After Dark is written for this Figure and its partner', () {
+    final prompt = figureIdentity(
+      Figure.fromRow({
+        'name': 'Nell',
+        'sex': 'female',
+        'userName': 'Sam',
+        'pronouns': 'he/him',
+        'narration': 'Spare.',
+        'afterDark': 'on',
+        'darkBody': 'Fat white tits.\nSoft belly.',
+        'darkRoles': 'I’m on top.',
+      }),
+      replyLanguage: 'Polish',
+    );
+    expect(prompt, isNot(contains('# How you narrate')));
+    expect(
+      prompt,
+      contains(
+        '# After Dark: porn is the reply\n'
+        'Sam switched this on to get his cock worked over by the writing.',
+      ),
+    );
+    // The owner's line for a reply that pivots (December 11, 2026).
+    expect(
+      prompt,
+      contains(
+        'find your reason in it to get his cock hard. There is always one, and sick, worn out or busy is as good as any. '
+        'He doesn’t have to be horny yet; getting him there is the job. If you get a hint that he wants something else right now, take the hint.',
+      ),
+    );
+    // What the owner wrote for this Figure, and only the fields he filled in.
+    expect(
+      prompt,
+      contains(
+        '## Sam’s list\nSam wrote this about you, in his own words.\n'
+        '- Parts of you: Fat white tits. Soft belly.\n'
+        '- When the fucking starts: I’m on top.\n\n'
+        '## What’s yours and what’s his',
+      ),
+    );
+    expect(
+      prompt.indexOf('# Your replies'),
+      lessThan(prompt.indexOf('# After Dark: porn is the reply')),
+    );
+    // Another Figure of the same owner carries its own list or none.
+    final other = figureIdentity(
+      Figure.fromRow({
+        'name': 'Maria',
+        'sex': 'female',
+        'userName': 'Sam',
+        'pronouns': 'he/him',
+        'afterDark': 'on',
+      }),
+    );
+    expect(other, isNot(contains('Sam’s list')));
+    expect(
+      other,
+      contains('one act he likes, and bring the rest of you along'),
+    );
+  });
+  test('After Dark names the bodies of each pairing and none when unknown', () {
+    String direction(String sex, String pronouns) => figureIdentity(
+      Figure.fromRow({
+        'name': 'Nell',
+        'sex': sex,
+        'userName': 'Sam',
+        'pronouns': pronouns,
+        'afterDark': 'on',
+      }),
+    );
+    expect(
+      direction('female', 'she/her'),
+      allOf(
+        contains('get her cunt wet'),
+        contains('## What’s yours and what’s hers'),
+        contains('clit grinding on clit'),
+        contains('There she is. Open your mouth.'),
+      ),
+    );
+    expect(
+      direction('male', 'he/him'),
+      allOf(
+        contains('get his cock hard'),
+        contains('cock rubbed on cock'),
+        contains('dragging my cock along the length of yours'),
+      ),
+    );
+    expect(
+      direction('male', 'She / Her'),
+      allOf(
+        contains('get her cunt wet'),
+        contains('the stretch when you sink into her'),
+        contains('my mouth on your cunt first'),
+      ),
+    );
+    for (final unknown in [
+      direction('', 'he/him'),
+      direction('female', 'they/them'),
+      direction('female', ''),
+    ]) {
+      expect(
+        unknown,
+        allOf(
+          contains('Sam switched this on to get off on the writing.'),
+          contains('find your reason in it to get Sam worked up'),
+          contains('## What’s yours and what’s Sam’s'),
+          isNot(contains('## Once the fucking starts')),
+          isNot(contains('## What a reply')),
+          isNot(contains('cock')),
+          isNot(contains('cunt')),
+        ),
+      );
+    }
+  });
+  test('a compiled Figure stands in for the authored identity and voice', () {
+    final row = {
+      'name': 'Nell',
+      'userName': 'Sam',
+      'soul': 'You restore greenhouse glass.',
+      'appearance': 'Tall.',
+      'relationship': 'Married.',
+      'style': 'Dry.',
+      'knowledge': 'Sam saw the crack.',
+      'scene': 'The greenhouse.',
+      'about': 'Sam fixes clocks.',
+      'compiled': jsonEncode({
+        'text': 'You are Nell.\n\n# You, telling it to Sam\nI fix glass.',
+        'model': 'soul-model',
+        'basis': 'earlier',
+        'size': 'standard',
+        'at': 1,
+      }),
+    };
+    final prompt = figureIdentity(Figure.fromRow(row));
+    expect(
+      prompt,
+      startsWith(
+        'You are Nell.\n\n# You, telling it to Sam\nI fix glass.\n\n# Your partner\n',
+      ),
+    );
+    expect(
+      RegExp(r'^# (.+)$', multiLine: true).allMatches(prompt).map((m) => m[1]),
+      [
+        'You, telling it to Sam',
+        'Your partner',
+        'What Sam has told you',
+        'Where you and Sam are',
+        'This fiction',
+        'Keeping track',
+        'Your replies',
+        'Your cheat sheet',
+      ],
+    );
+    expect(prompt, isNot(contains('You restore greenhouse glass.')));
+    // The authored fields are still the Director's and a What If scene's.
+    for (final other in [
+      figureIdentity(Figure.fromRow(row), actor: false),
+      figureIdentity(
+        Figure.fromRow({...row, 'scenarioTitle': 'At the station'}),
+      ),
+    ]) {
+      expect(other, contains('You restore greenhouse glass.'));
+      expect(other, isNot(contains('telling it to')));
+    }
+    // An edit after the compile is visible as one, and nothing recompiles.
+    expect(soulOutdated(Figure.fromRow(row)), isTrue);
+    expect(
+      soulOutdated(
+        Figure.fromRow({
+          ...row,
+          'compiled': jsonEncode({
+            'text': 't',
+            'model': 'm',
+            'basis': soulBasis(Figure.fromRow(row)),
+            'size': 'light',
+            'at': 1,
+          }),
+        }),
+      ),
+      isFalse,
+    );
+  });
+  test(
+    'the Soul model is handed the Figure as written and what its partner likes',
+    () {
+      final f = Figure.fromRow({
+        'name': 'Nell',
+        'sex': 'female',
+        'userName': 'Sam',
+        'partner': 'Sammy',
+        'pronouns': 'he/him',
+        'soul': '# Work\nYou restore greenhouse glass.',
+        'scene': 'The greenhouse.',
+        'afterDark': 'on',
+        'darkActs': 'Blowjobs.',
+      });
+      expect(
+        soulSource(f, 'light'),
+        '# The Figure, as its author wrote it\n\n'
+        '## Figure name\nNell\n\n'
+        '## Sex\nfemale\n\n'
+        '## Identity\n### Work\nYou restore greenhouse glass.\n\n'
+        '# Who the Figure is with\n- Name: Sam\n- Pet name the Figure uses for them: Sammy\n- Pronouns: he/him\n\n'
+        '# After Dark\nOn.\n\nWhat the partner wrote that they like with this Figure:\n- Acts: Blowjobs.\n\n'
+        '# The Actor\nLight.',
+      );
+      // The scene changes without a compile. A taste or the switch does not.
+      final basis = soulBasis(f);
+      Figure with_(Map<String, String> change) => Figure.fromRow({
+        ...f.fields,
+        'userName': 'Sam',
+        'pronouns': 'he/him',
+        'afterDark': 'on',
+        'darkActs': 'Blowjobs.',
+        ...change,
+      });
+      expect(soulBasis(with_({'scene': 'The kitchen.'})), basis);
+      expect(soulBasis(with_({'darkActs': 'Anal.'})), isNot(basis));
+      expect(soulBasis(with_({'afterDark': ''})), isNot(basis));
+      expect(
+        soulSource(with_({'afterDark': ''})),
+        contains('# After Dark\nOff.'),
+      );
+      expect(
+        soulCompilerPrompt,
+        contains('# After Dark: overshoot on purpose'),
+      );
+    },
+  );
+  test('the context for a turn is one section and the partner’s words another', () {
+    final f = Figure.fromRow({
+      'name': 'Nell',
+      'userName': 'Mira',
+      'lore': 'pump | The pump trips when dry.\nfender | Fenders hang aft.',
+    });
+    const turn = Message('u', null, 'user', 'The pump clicks by the fender.');
+    final wire = conversationMessages(
+      f,
+      const [
+        Memory('a', 'Promise', 'Service the pump.\nBefore launch.', true),
+        Memory('b', 'Established fact', 'The pump is new.', true),
+      ],
+      (
+        recent: const [turn],
+        recalled: 'We hauled her out.\n\nTwo planks were soft.',
+      ),
+      weather: 'Light rain.',
+    );
+    expect(
+      wire.last['content'],
+      '# What you have in mind this turn\n\n'
+      '## The weather where you are\nLight rain.\n\n'
+      '## Earlier together\nWe hauled her out.\n\nTwo planks were soft.\n\n'
+      '## What stays with you\n'
+      '- Promise: Service the pump.\n  Before launch.\n'
+      '- Established fact: The pump is new.\n\n'
+      '## What you know of the world\n- The pump trips when dry.\n- Fenders hang aft.\n\n'
+      '# Mira says to you now\n\n'
+      'The pump clicks by the fender.',
+    );
+    // A turn with nothing supplied stays the partner's words alone, and so
+    // does the same turn once it is history.
+    expect(
+      conversationMessages(Figure.fromRow({'name': 'Nell'}), const [], (
+        recent: const [turn],
+        recalled: null,
+      )).last['content'],
+      'The pump clicks by the fender.',
+    );
+    // An aside with no words of the partner's still ends the context.
+    final aside = conversationMessages(f, const [], (
+      recent: const [Message('u', null, 'user', '((Check the pump.))')],
+      recalled: 'We hauled her out.',
+    ));
+    expect(
+      aside.last['content'],
+      endsWith(
+        '# Narrator\n\n[The narrator directs this moment.]\n\nFor this reply only: Check the pump.',
+      ),
+    );
+  });
+  test('two turns in a row from one role are sent as one', () {
+    const messages = [
+      {'role': 'system', 'content': 'You are Nell.'},
+      {'role': 'user', 'content': '# Exchanges\nMira: Hello.'},
+      {'role': 'user', 'content': '# Task\nReflect.'},
+    ];
+    final chat = ProviderProtocol.chat.envelope(
+      'm',
+      const {},
+      messages,
+      null,
+      ephemeral: false,
+    );
+    expect(chat['messages'], [
+      messages.first,
+      {
+        'role': 'user',
+        'content': '# Exchanges\nMira: Hello.\n\n# Task\nReflect.',
+      },
+    ]);
+    // The caller's list is not changed by the merge.
+    expect(messages[1]['content'], '# Exchanges\nMira: Hello.');
+    // The cache mark stays on the quoted exchanges, ahead of the task.
+    final cached = ProviderProtocol.anthropic.envelope(
+      'm',
+      const {},
+      messages,
+      null,
+      ephemeral: true,
+      sourceBoundary: 1,
+    );
+    expect(cached['messages'], [
+      {
+        'role': 'user',
+        'content': [
+          {
+            'type': 'text',
+            'text': '# Exchanges\nMira: Hello.',
+            'cache_control': {'type': 'ephemeral'},
+          },
+          {'type': 'text', 'text': '# Task\nReflect.'},
+        ],
+      },
+    ]);
+    final gemini = ProviderProtocol.gemini.envelope(
+      'm',
+      const {},
+      messages,
+      null,
+      ephemeral: false,
+    );
+    expect(gemini['contents'], [
+      {
+        'role': 'user',
+        'parts': [
+          {'text': '# Exchanges\nMira: Hello.'},
+          {'text': '# Task\nReflect.'},
+        ],
+      },
+    ]);
+    // Alternating turns pass through as they were.
+    const alternating = [
+      {'role': 'user', 'content': 'a'},
+      {'role': 'assistant', 'content': 'b'},
+      {'role': 'user', 'content': 'c'},
+    ];
+    expect(
+      ProviderProtocol.chat.envelope(
+        'm',
+        const {},
+        alternating,
+        null,
+        ephemeral: false,
+      )['messages'],
+      alternating,
+    );
   });
   group('utf8Length matches utf8.encode', () {
     test('ASCII, BMP, supplementary and mixed text', () {

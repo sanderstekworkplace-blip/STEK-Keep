@@ -12,6 +12,8 @@ import 'reply_rules.dart';
 import 'conversation.dart';
 import 'sync.dart';
 import 'recollection.dart';
+import 'after_dark.dart';
+import 'soul_engine.dart' show soulOutdated, soulOutputBudget;
 import 'vault.dart';
 import 'providers.dart';
 import 'model_picker.dart';
@@ -277,6 +279,7 @@ const figureSections = {
   'identity': 'Identity',
   'voice': 'Voice',
   'scene': 'Scene & world',
+  'after-dark': 'After Dark',
   'prompt': 'Prompt',
 };
 
@@ -290,7 +293,6 @@ class FigureEditor extends StatefulWidget {
   final Vault vault;
   final bool creating;
   final String section;
-  final String? afterDarkPrompt;
   final String replyLanguage;
   final DateTime? birthday;
   const FigureEditor(
@@ -298,7 +300,6 @@ class FigureEditor extends StatefulWidget {
     this.figure, {
     super.key,
     required this.creating,
-    this.afterDarkPrompt,
     this.replyLanguage = '',
     this.birthday,
     this.section = 'identity',
@@ -333,6 +334,25 @@ const _figureHints = {
       'Say who knows. Sam saw the crack. Iris suspects frost but has never asked.',
   'lore':
       'Keywords | fact or regex:pattern | fact, one per line.\ngreenhouse, glasshouse | The north door sticks in winter.',
+  'darkBody': 'Her fat white tits, soft belly and long legs.',
+  'darkActs': 'Tit jobs, blowjobs, mating press.',
+  'darkRoles':
+      'I’m on top and she’s a loud bottom. Until then she can climb on me all she likes.',
+  'darkKinks': 'She calls herself mama. Praise. A little rough.',
+  'darkTalk': 'Eastern European looks, filthy mouth, Polish when she comes.',
+};
+
+// What each After Dark field does with the words, shown under the field.
+const _figureHelp = {
+  'darkBody':
+      'This Figure leads with one of these and brings the rest along. Say it the way you would say it.',
+  'darkActs': 'What this Figure goes for first when it starts on you.',
+  'darkRoles':
+      'Who is on top and who takes it once the fucking starts. Until then the Figure starts things itself.',
+  'darkKinks':
+      'Anything that sets the mood between the two of you: names, power, pace.',
+  'darkTalk':
+      'The look, the accent and the words you want to see and hear from this Figure.',
 };
 
 class _FigureEditorState extends State<FigureEditor>
@@ -412,8 +432,10 @@ class _FigureEditorState extends State<FigureEditor>
       'afterDark': afterDark ? 'on' : '',
       'shareBirthday': shareBirthday ? 'on' : '',
       'realTime': realTime ? 'on' : '',
+      // The compiled Figure for the mode the switch is in now. A draft that
+      // moves the switch has none until it is saved and compiled.
+      if (afterDark == f.afterDark) 'compiled': f.compiledRecord,
     }),
-    afterDark: widget.afterDarkPrompt,
     replyLanguage: widget.replyLanguage,
     birthday: widget.birthday,
   );
@@ -443,8 +465,8 @@ class _FigureEditorState extends State<FigureEditor>
             hintText: hint,
             helperText: name == 'narration' && afterDark
                 ? 'After Dark is on. This style applies when you turn it off.'
-                : null,
-            helperMaxLines: 2,
+                : _figureHelp[name],
+            helperMaxLines: 3,
             hintMaxLines: lines == 1 ? 1 : null,
             maintainHintSize: false,
           ),
@@ -621,18 +643,21 @@ class _FigureEditorState extends State<FigureEditor>
                 ('male', 'Male', Icons.male, Colors.blue),
                 ('female', 'Female', Icons.female, Colors.pink),
               ])
-                IconButton.filledTonal(
-                  tooltip: label,
-                  isSelected: sex == value,
-                  icon: Icon(
-                    symbol,
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? color.shade300
-                        : color.shade800,
+                identifiedControl(
+                  'keep.figure.sex.$value',
+                  IconButton.filledTonal(
+                    tooltip: label,
+                    isSelected: sex == value,
+                    icon: Icon(
+                      symbol,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? color.shade300
+                          : color.shade800,
+                    ),
+                    onPressed: busy
+                        ? null
+                        : () => setState(() => sex = sex == value ? '' : value),
                   ),
-                  onPressed: busy
-                      ? null
-                      : () => setState(() => sex = sex == value ? '' : value),
                 ),
             ],
           ),
@@ -673,12 +698,6 @@ class _FigureEditorState extends State<FigureEditor>
           ),
         ],
         if (section == 'scene') ...[
-          switchRow(
-            'After Dark',
-            afterDark,
-            (value) => setState(() => afterDark = value),
-            padding: EdgeInsets.zero,
-          ),
           if (f.roomLabel == null)
             switchRow(
               'Real date and time',
@@ -703,9 +722,32 @@ class _FigureEditorState extends State<FigureEditor>
             builder: (_, _, _) => Text(lorePreview()),
           ),
         ],
+        if (section == 'after-dark') ...[
+          identifiedControl(
+            'keep.figure.afterDark',
+            switchRow(
+              'After Dark',
+              afterDark,
+              (value) => setState(() => afterDark = value),
+              detail:
+                  'Porn is the reply. ${val('name').isEmpty ? 'This Figure' : val('name')} starts it, whatever you were talking about.',
+              padding: EdgeInsets.zero,
+            ),
+          ),
+          Text(
+            'Tell this Figure what you like about it, in your own words. Each Figure has its own answers, and every field can stay empty. '
+            '${afterDarkPairing(Figure.fromRow({'sex': sex, 'pronouns': f.pronouns}))}',
+            style: technical,
+          ),
+          for (final name in afterDarkColumns) field(name),
+        ],
         if (section == 'prompt') ...[
-          const Text(
-            'Figure prompt with your current edits. Each turn adds relevant memories, lore, directions and transcript.',
+          Text(
+            f.compiled != null && afterDark == f.afterDark
+                ? soulOutdated(f)
+                      ? 'The Actor reads the compiled Figure, written before your last saved edit. Open Soul Engine in Room tools to compile again or remove it. Each turn adds relevant memories, lore, directions and transcript.'
+                      : 'The Actor reads the compiled Figure from the Soul Engine in place of your identity and voice fields. Each turn adds relevant memories, lore, directions and transcript.'
+                : 'Figure prompt with your current edits. Each turn adds relevant memories, lore, directions and transcript.',
             style: technical,
           ),
           const SizedBox(height: 12),
@@ -722,7 +764,8 @@ class ModelEditor extends StatefulWidget {
   final String scope;
   final String title;
   final ModelSettings initial;
-  final bool following, director;
+  final bool following;
+  final ModelRole role;
   const ModelEditor(
     this.vault,
     this.scope,
@@ -730,7 +773,7 @@ class ModelEditor extends StatefulWidget {
     this.initial, {
     super.key,
     this.following = false,
-    this.director = false,
+    this.role = ModelRole.actor,
   });
   @override
   State<ModelEditor> createState() => _ModelEditorState();
@@ -833,7 +876,7 @@ class _ModelEditorState extends State<ModelEditor>
     final choices = (await recommendations(
       widget.vault,
       chosen.config.id,
-      widget.director,
+      widget.role,
     ).first).where(chosen.offers).toList();
     if (mounted &&
         identical(next, draft) &&
@@ -850,13 +893,13 @@ class _ModelEditorState extends State<ModelEditor>
     final a = account!, opened = draft;
     final m = await dialog<CatalogModel>(
       context,
-      (_) => ModelPicker(a, widget.vault, widget.director),
+      (_) => ModelPicker(a, widget.vault, widget.role),
       name: 'model.catalog',
     );
     if (m == null || !mounted) return;
     var next = opened;
     if (m.id != opened.model) {
-      final scope = widget.director ? 'director.${widget.scope}' : widget.scope;
+      final scope = widget.role.scope(widget.scope);
       final row = await widget.vault.db.getOptional(
         'SELECT value FROM preferences WHERE key=?',
         [modelPreference(scope, a.config.ref, m.id)],
@@ -870,6 +913,8 @@ class _ModelEditorState extends State<ModelEditor>
               endpoint: a.config.ref,
               model: m.id,
               capacity: m.context ?? 16384,
+              // A compiled Figure with its reasoning runs far past a reply.
+              budget: widget.role == ModelRole.soul ? soulOutputBudget : 4300,
               pin: m.vision == true ? 'vision' : '',
             )
           : ModelSettings.from(jsonDecode(row['value']));
@@ -898,7 +943,7 @@ class _ModelEditorState extends State<ModelEditor>
     await widget.vault.saveModel(
       widget.scope,
       draft.settings(account),
-      director: widget.director,
+      role: widget.role,
     );
     return true;
   });
@@ -938,7 +983,7 @@ class _ModelEditorState extends State<ModelEditor>
                         : () => attempt(() async {
                             await widget.vault.useDefault(
                               widget.scope,
-                              director: widget.director,
+                              role: widget.role,
                             );
                             return true;
                           }),

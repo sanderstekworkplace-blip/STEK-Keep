@@ -19,14 +19,17 @@ part 'reflection.dart';
 
 // Supporting operations keep quoted source material at user authority. A
 // separate task, when present, follows the stable quotes for provider caching.
+// The quotes carry a heading: a bare transcript that ends on the partner's
+// line reads as a turn to answer. The protocol encoder joins the quotes and
+// the task into one user turn.
 List<Map<String, String>> _sourcePrompt(
   String identity,
   String quotes, [
   String? task,
 ]) => [
   {'role': 'system', 'content': identity},
-  {'role': 'user', 'content': quotes},
-  if (task != null) {'role': 'user', 'content': task},
+  {'role': 'user', 'content': section('Exchanges', quotes)},
+  if (task != null) {'role': 'user', 'content': section('Task', task)},
 ];
 
 const _receiveTimeout = Duration(minutes: 3);
@@ -749,7 +752,9 @@ class Conversation extends ChangeNotifier {
               f,
               'Recollection',
               _sourcePrompt(
-                'You are ${f.name}. Recall what happened with ${f.partner} in up to ${min(300, noteLimit ~/ 3)} words. Preserve who did what, what each of you promised or imagined, the physical details that mattered, and what is unresolved.',
+                // The note is read back to the Actor as its own memory. Without
+                // the pronouns the model guessed them from the name it is given.
+                'You are ${f.name}. Recall what happened with ${f.partner} in up to ${min(300, noteLimit ~/ 3)} words. ${f.pronouns.isEmpty ? '' : '${f.partner} uses ${f.pronouns} pronouns. '}Preserve who did what, what each of you promised or imagined, the physical details that mattered, and what is unresolved.',
                 attributedText(f, source, documents: documents),
               ),
               maxOutput: min(f.route.budget, noteLimit + 512),
@@ -851,8 +856,11 @@ class Conversation extends ChangeNotifier {
             _sourcePrompt(
               [
                 figureIdentity(f, actor: false),
-                f.thoughtVoice,
-                'It has been about $elapsedHours hours since this exchange. In one or two sentences, give one passing thought in your own voice about a detail that stayed with you. Time away from the chat tells you nothing about where either person went.',
+                section('Wandering thought voice', f.thoughtVoice),
+                section(
+                  'Task',
+                  'It has been about $elapsedHours hours since this exchange. In one or two sentences, give one passing thought in your own voice about a detail that stayed with you. Time away from the chat tells you nothing about where either person went.',
+                ),
               ].where((s) => s.isNotEmpty).join('\n\n'),
               attributedText(f, recent, separator: '\n'),
             ),
@@ -964,7 +972,6 @@ class Conversation extends ChangeNotifier {
           : ReplyFilter(rules, _replyShuffles[f.id]?.shuffle);
       final language = await savedReplyLanguage(vault);
       final birthday = f.shareBirthday ? await vault.declaredBirthday() : null;
-      final afterDark = f.afterDark ? await savedAfterDarkPrompt(vault) : null;
       final head = f.head;
       if (regenerate == null) {
         pending.expectedHead = head;
@@ -1042,7 +1049,6 @@ class Conversation extends ChangeNotifier {
         weather: weather,
         direction: direction,
         documents: documents,
-        afterDark: afterDark,
         replyLanguage: language,
         birthday: birthday,
       );

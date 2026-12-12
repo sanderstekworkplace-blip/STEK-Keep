@@ -27,7 +27,6 @@ final _columns = {
 const _portableOptions = [
   'room.option.palette',
   'room.option.fitPortrait',
-  'room.option.afterDarkPrompt',
   'room.option.replyLanguage',
   'room.option.wandering',
   'room.option.quietStart',
@@ -42,7 +41,7 @@ String _portablePreference(String key) =>
 String _recordKey(String kind) => kind == 'preferences' ? 'key' : 'id';
 // A custom endpoint and its credential stay on the device that entered them.
 bool _isCustom(String kind, Map row) =>
-    (kind == 'routes' || kind == 'directors') &&
+    ModelRole.values.any((r) => r.table == kind) &&
     row['endpoint'] != null &&
     !isProviderRef(row['endpoint']);
 

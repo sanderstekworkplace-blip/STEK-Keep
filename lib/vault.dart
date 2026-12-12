@@ -20,7 +20,7 @@ final _random = Random.secure();
 // or pretending that old data is empty. A previous destructive schema upgrade
 // was repaired in a9723c5; populated upgrade/restore evidence matters more than
 // a fresh database opening successfully.
-const vaultVersion = 23;
+const vaultVersion = 24;
 const _roomStateSchema = '''
 CREATE TABLE room_state(figure TEXT PRIMARY KEY REFERENCES figures ON DELETE CASCADE,
   opened INTEGER NOT NULL, directing INTEGER NOT NULL DEFAULT 0)''';
@@ -202,17 +202,45 @@ class Vault {
             // its child references in place. A paired vault's update trigger
             // names the columns that publish a Figure edit, so it is created
             // again with the new column. An unpaired vault has no trigger.
-            await tx.execute(
-              "ALTER TABLE figures ADD COLUMN realTime TEXT NOT NULL DEFAULT '' CHECK(realTime IN ('','on'))",
-            );
-            final tracked = await tx.getOptional(
+            if (version < 23) {
+              await tx.execute(
+                "ALTER TABLE figures ADD COLUMN realTime TEXT NOT NULL DEFAULT '' CHECK(realTime IN ('','on'))",
+              );
+              final tracked = await tx.getOptional(
+                "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='sync_figures_UPDATE'",
+              );
+              if (tracked != null) {
+                final old = tracked['sql'] as String;
+                final sql = old.replaceFirst(
+                  'shareBirthday,',
+                  'shareBirthday,realTime,',
+                );
+                if (sql == old) {
+                  throw StateError(
+                    'This vault tracks Figure edits in a form this version cannot upgrade.',
+                  );
+                }
+                await tx.execute('DROP TRIGGER sync_figures_UPDATE');
+                await tx.execute(sql);
+              }
+            }
+            // Schema 24 gives each Figure its own After Dark fields, empty
+            // for every existing Figure, and publishes their edits from a
+            // paired vault. The vault-wide After Dark prompt they replace is
+            // removed with its setting.
+            for (final column in afterDarkColumns) {
+              await tx.execute(
+                "ALTER TABLE figures ADD COLUMN $column TEXT NOT NULL DEFAULT ''",
+              );
+            }
+            final edits = await tx.getOptional(
               "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='sync_figures_UPDATE'",
             );
-            if (tracked != null) {
-              final old = tracked['sql'] as String;
+            if (edits != null) {
+              final old = edits['sql'] as String;
               final sql = old.replaceFirst(
-                'shareBirthday,',
-                'shareBirthday,realTime,',
+                'voiceExample,',
+                'voiceExample,${afterDarkColumns.join(',')},',
               );
               if (sql == old) {
                 throw StateError(
@@ -221,6 +249,25 @@ class Vault {
               }
               await tx.execute('DROP TRIGGER sync_figures_UPDATE');
               await tx.execute(sql);
+            }
+            await tx.execute(
+              "DELETE FROM preferences WHERE key='room.option.afterDarkPrompt'",
+            );
+            // It also adds the Soul model's selections: the same table the
+            // Actor and Director have, empty until the owner chooses one. A
+            // paired vault publishes it the way it publishes the Director's,
+            // so its three triggers are the Director's with the table's name
+            // changed. A deleted Figure's remembered Soul model controls go
+            // with its other remembered controls.
+            await tx.execute(_modelTable('souls'));
+            await tx.execute('DROP TRIGGER remove_figure_preferences');
+            await tx.execute(_removeFigurePreferences);
+            for (final tracked in await tx.getAll(
+              "SELECT sql FROM sqlite_master WHERE type='trigger' AND name GLOB 'sync_directors_*'",
+            )) {
+              await tx.execute(
+                (tracked['sql'] as String).replaceAll('directors', 'souls'),
+              );
             }
             await tx.execute('PRAGMA user_version=$vaultVersion');
           });
@@ -322,15 +369,15 @@ class Vault {
   Future<void> saveModel(
     String id,
     ModelSettings selected, {
-    bool director = false,
+    ModelRole role = ModelRole.actor,
   }) => db.writeTransaction((tx) async {
     final row = await tx.getOptional(
-      'SELECT * FROM ${director ? 'directors' : 'routes'} WHERE id=? AND model IS NOT NULL',
+      'SELECT * FROM ${role.table} WHERE id=? AND model IS NOT NULL',
       [id],
     );
     // Remember the controls of the offering being replaced, and forget any
     // remembered copy of the one now selected.
-    final scope = director ? 'director.$id' : id;
+    final scope = role.scope(id);
     if (row != null &&
         (row['model'] != selected.model ||
             row['endpoint'] != selected.endpoint)) {
@@ -342,22 +389,64 @@ class Vault {
         modelPreference(scope, selected.endpoint, selected.model),
       ]);
     }
-    await selected.save(tx, id, director: director);
+    await selected.save(tx, id, role: role);
   });
 
-  Future<ModelSettings> directorFor(
+  // The Director and the Soul model resolve the same way: the Figure's own
+  // selection, else Every Figure's, else none.
+  Future<ModelSettings> modelFor(
+    ModelRole role,
     String id, {
     SqliteReadContext? snapshot,
   }) async => ModelSettings.from(
     await (snapshot ?? db).getOptional(
-      'SELECT * FROM directors WHERE id IN (?,?) AND model IS NOT NULL ORDER BY id=? DESC LIMIT 1',
+      'SELECT * FROM ${role.table} WHERE id IN (?,?) AND model IS NOT NULL ORDER BY id=? DESC LIMIT 1',
       [id, everyFigureId, id],
     ),
   );
 
-  Future<void> useDefault(String id, {bool director = false}) => db.execute(
-    'UPDATE ${director ? 'directors' : 'routes'} SET ${modelColumns.map((c) => '$c=NULL').join(',')} WHERE id=?',
+  Future<ModelSettings> directorFor(String id, {SqliteReadContext? snapshot}) =>
+      modelFor(ModelRole.director, id, snapshot: snapshot);
+
+  Future<bool> followsDefault(ModelRole role, String id) async =>
+      await db.getOptional(
+        'SELECT id FROM ${role.table} WHERE id=? AND model IS NOT NULL',
+        [id],
+      ) ==
+      null;
+
+  Future<void> useDefault(
+    String id, {
+    ModelRole role = ModelRole.actor,
+  }) => db.execute(
+    'UPDATE ${role.table} SET ${modelColumns.map((c) => '$c=NULL').join(',')} WHERE id=?',
     [id],
+  );
+
+  // One compiled Figure is kept for After Dark and one for the Figure
+  // without it. The Soul model wrote it from the authored fields, which stay
+  // as the owner wrote them. It is a Figure asset, so it reaches paired
+  // devices and backups with the Figure and leaves with it.
+  Future<void> saveSoulCompile(
+    String figure,
+    SoulCompile compile,
+  ) => db.writeTransaction((tx) async {
+    await tx.execute(
+      "DELETE FROM assets WHERE figure=? AND kind='$soulCompileKind' AND name=?",
+      [figure, compile.mode],
+    );
+    await tx.execute('INSERT INTO assets VALUES(?,?,?,?,?)', [
+      randomId(),
+      figure,
+      soulCompileKind,
+      compile.mode,
+      utf8.encode(jsonEncode(compile.fields)),
+    ]);
+  });
+
+  Future<void> removeSoulCompile(String figure, String mode) => db.execute(
+    "DELETE FROM assets WHERE figure=? AND kind='$soulCompileKind' AND name=?",
+    [figure, mode],
   );
 
   // An explicit choice owns the whole route, including a deliberately unset sampler.
@@ -365,6 +454,8 @@ class Vault {
       '''SELECT f.*,
     coalesce(rs.directing,0) AS directing,
     COALESCE(p.about,'') AS about, COALESCE(p.name,'') AS userName, COALESCE(p.pronouns,'') AS pronouns, r.id AS route_owner,
+    (SELECT CAST(a.body AS TEXT) FROM assets a WHERE a.figure=f.id AND a.kind='$soulCompileKind'
+      AND a.name=CASE WHEN f.afterDark='on' THEN 'afterDark' ELSE 'plain' END) AS compiled,
     ${modelColumns.map((c) => 'r.$c').join(',')}
     FROM figures f LEFT JOIN room_state rs ON rs.figure=f.id LEFT JOIN profile p ON p.id='every' LEFT JOIN routes r ON r.id=COALESCE(
       (SELECT id FROM routes WHERE id=f.id AND model IS NOT NULL),'$everyFigureId')''';
@@ -632,7 +723,7 @@ class Vault {
     await parent.route.save(tx, id);
     final director = await directorFor(parent.id, snapshot: tx);
     if (director.model.isNotEmpty) {
-      await director.save(tx, id, director: true);
+      await director.save(tx, id, role: ModelRole.director);
     }
     for (final asset in await tx.getAll(
       "SELECT id,kind,name FROM assets WHERE figure=? AND (id=? OR kind='voice sample')",
@@ -870,6 +961,7 @@ final portableRecords = <String, List<String>>{
   'routes': ['id', ...modelColumns],
   'weather': ['id', 'name', 'latitude', 'longitude', 'unit', 'enabled'],
   'directors': ['id', ...modelColumns],
+  'souls': ['id', ...modelColumns],
   'coverage': ['id', 'figure', 'exchange', 'output', 'day'],
   'messages': ['id', 'figure', 'parent', 'role', 'body', 'created', 'directed'],
   'memories': [
@@ -903,6 +995,16 @@ const figureTextColumns = [
   'interaction',
   'narration',
   'voiceExample',
+  ...afterDarkColumns,
+];
+// What the owner likes with this one Figure under After Dark, in their own
+// words. Each Figure has its own (owner's direction, December 11, 2026).
+const afterDarkColumns = [
+  'darkBody',
+  'darkActs',
+  'darkRoles',
+  'darkKinks',
+  'darkTalk',
 ];
 // Label and minimum editor lines for each authored Figure field. The editable
 // card names its fields with the same labels.
@@ -921,6 +1023,11 @@ const figureFieldLabels = {
   'narration': ('Narration style', 2),
   'knowledge': ('Who knows what', 2),
   'lore': ('World lore', 2),
+  'darkBody': ('What you love about this Figure’s body', 2),
+  'darkActs': ('What you want the two of you to do', 2),
+  'darkRoles': ('Who runs it', 2),
+  'darkKinks': ('Kinks and dynamic', 2),
+  'darkTalk': ('Looks and dirty talk', 2),
 };
 const figureOptionColumns = ['afterDark', 'shareBirthday', 'realTime'];
 const memoryDefaults = {
@@ -994,9 +1101,7 @@ CREATE TABLE sync_meta(id INTEGER PRIMARY KEY CHECK(id=1),device TEXT NOT NULL,s
 CREATE TABLE assets(id TEXT PRIMARY KEY, figure TEXT NOT NULL REFERENCES figures ON DELETE CASCADE,
   kind TEXT NOT NULL, name TEXT NOT NULL, body BLOB NOT NULL, UNIQUE(figure,id));
 CREATE INDEX figure_assets ON assets(figure,kind);
-${['routes', 'directors'].map((t) => '''CREATE TABLE $t(id TEXT PRIMARY KEY, model TEXT, endpoint TEXT, pin TEXT,
-  effort TEXT, budget INTEGER, capacity INTEGER, temperature REAL,
-  figure TEXT GENERATED ALWAYS AS (NULLIF(id,'$everyFigureId')) VIRTUAL REFERENCES figures(id) ON DELETE CASCADE);''').join('\n')}
+${ModelRole.values.map((r) => '${_modelTable(r.table)};').join('\n')}
 CREATE TABLE profile(id TEXT PRIMARY KEY CHECK(id='every'), about TEXT NOT NULL,
   name TEXT NOT NULL DEFAULT '', pronouns TEXT NOT NULL DEFAULT '');
 CREATE TABLE drafts(figure TEXT PRIMARY KEY REFERENCES figures ON DELETE CASCADE, body TEXT NOT NULL);
@@ -1028,12 +1133,72 @@ CREATE TRIGGER reset_router_INSERT AFTER INSERT ON eras
   BEGIN DELETE FROM router_sessions WHERE figure=NEW.id; END;
 CREATE TRIGGER reset_router_UPDATE AFTER UPDATE ON eras WHEN OLD.generation!=NEW.generation
   BEGIN DELETE FROM router_sessions WHERE figure=NEW.id; END;
--- Both route scopes share one sentinel. SQLite cascades per-Figure routes.
-CREATE TRIGGER remove_figure_preferences AFTER DELETE ON figures
-  BEGIN DELETE FROM preferences WHERE key='voice.'||OLD.id OR instr(key,'model.'||OLD.id||'.')=1
-  OR instr(key,'model.director.'||OLD.id||'.')=1; END;
+-- Every route scope shares one sentinel. SQLite cascades per-Figure routes.
+$_removeFigurePreferences;
 PRAGMA user_version=$vaultVersion;
 ''';
+
+String _modelTable(String table) =>
+    '''CREATE TABLE $table(id TEXT PRIMARY KEY, model TEXT, endpoint TEXT, pin TEXT,
+  effort TEXT, budget INTEGER, capacity INTEGER, temperature REAL,
+  figure TEXT GENERATED ALWAYS AS (NULLIF(id,'$everyFigureId')) VIRTUAL REFERENCES figures(id) ON DELETE CASCADE)''';
+
+const _removeFigurePreferences =
+    '''CREATE TRIGGER remove_figure_preferences AFTER DELETE ON figures
+  BEGIN DELETE FROM preferences WHERE key='voice.'||OLD.id OR instr(key,'model.'||OLD.id||'.')=1
+  OR instr(key,'model.director.'||OLD.id||'.')=1 OR instr(key,'model.soul.'||OLD.id||'.')=1; END''';
+
+// The three model roles have the same controls and separate selections. The
+// Actor writes replies, the Director writes the diary and memories, and the
+// Soul model compiles a Figure for the Actor when the owner asks it to.
+enum ModelRole {
+  actor('routes', 'Actor', 'route'),
+  director('directors', 'Director', 'director'),
+  soul('souls', 'Soul', 'soulModel');
+
+  final String table, label, card;
+  const ModelRole(this.table, this.label, this.card);
+  // The owner of a remembered offering's controls (modelPreference).
+  String scope(String id) => this == actor ? id : '$name.$id';
+}
+
+const soulCompileKind = 'Soul compile';
+
+// What the Soul model wrote for one Figure, with what it was written from.
+// basis is the digest of the authored text it read: a different digest today
+// means the owner has edited the Figure since.
+class SoulCompile {
+  final String mode, text, model, basis, size;
+  final int at;
+  const SoulCompile({
+    required this.mode,
+    required this.text,
+    required this.model,
+    required this.basis,
+    required this.size,
+    required this.at,
+  });
+  static SoulCompile? from(String mode, String? stored) {
+    if (stored == null) return null;
+    final row = jsonDecode(stored) as Map;
+    return SoulCompile(
+      mode: mode,
+      text: row['text'],
+      model: row['model'],
+      basis: row['basis'],
+      size: row['size'],
+      at: row['at'],
+    );
+  }
+
+  Map<String, Object?> get fields => {
+    'text': text,
+    'model': model,
+    'basis': basis,
+    'size': size,
+    'at': at,
+  };
+}
 
 // A model route is all-or-nothing. Null model in a Figure override means
 // inherit the Every Figure row; null temperature in a selected route means
@@ -1080,11 +1245,11 @@ class ModelSettings {
   Future<void> save(
     SqliteWriteContext tx,
     String id, {
-    bool director = false,
+    ModelRole role = ModelRole.actor,
   }) async {
     final values = fields;
     await tx.execute(
-      'INSERT INTO ${director ? 'directors' : 'routes'}(id,${values.keys.join(',')}) VALUES(${List.filled(values.length + 1, '?').join(',')}) '
+      'INSERT INTO ${role.table}(id,${values.keys.join(',')}) VALUES(${List.filled(values.length + 1, '?').join(',')}) '
       'ON CONFLICT(id) DO UPDATE SET ${values.keys.map((c) => '$c=excluded.$c').join(',')}',
       [id, ...values.values],
     );
@@ -1134,6 +1299,11 @@ class Figure {
   String get interaction => _text('interaction');
   String get narration => _text('narration');
   String get voiceExample => _text('voiceExample');
+  String get darkBody => _text('darkBody');
+  String get darkActs => _text('darkActs');
+  String get darkRoles => _text('darkRoles');
+  String get darkKinks => _text('darkKinks');
+  String get darkTalk => _text('darkTalk');
   String get replyRules => _text('replyRules');
   String get relationship => _text('relationship');
   String get style => _text('style');
@@ -1150,6 +1320,13 @@ class Figure {
   bool get afterDark => _row['afterDark'] == 'on';
   bool get shareBirthday => _row['shareBirthday'] == 'on';
   bool get realTime => _row['realTime'] == 'on';
+  // The compiled Figure for the mode this Figure is in, when one was made.
+  String get compileMode => afterDark ? 'afterDark' : 'plain';
+  String? get compiledRecord => _row['compiled'];
+  late final SoulCompile? compiled = SoulCompile.from(
+    compileMode,
+    compiledRecord,
+  );
   String get userDisplayName => userName.isEmpty ? 'You' : userName;
   String get partner => nickname.isNotEmpty && nickname.toLowerCase() != 'you'
       ? nickname
